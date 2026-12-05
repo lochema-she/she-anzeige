@@ -128,7 +128,7 @@ danach                             → in Talstation (unsichtbar) bis zur Ausfah
 - Ausgelöst wird an beiden Stationen **rechnerisch** (nicht über DI4), damit der Maschinist Zeit zum Reagieren hat.
 - Die Markierung wird gelöscht, wenn der Sessel in die Station einfährt. *(Annahme: bis dahin bleibt er sichtbar markiert.)*
 - In der Oberfläche erscheint kurz (ca. 2,5 s) ein Hinweis oben mittig, z. B.
-  „Ausgang 1: Impuls 1,0 s · markierter Sessel 50 m vor der Bergstation“. *Ob der Hinweis bleibt, noch klären.*
+  „Ausgang 1: Impuls 1,0 s · markierter Sessel 35 m vor der Bergstation“. *Ob der Hinweis bleibt, noch klären.*
 
 ### 5.7 Testfunktionen
 - „Abfahrt auslösen“ macht dasselbe wie eine Flanke an DI2 (bisheriger Knopf, bleibt nur zum Testen).
@@ -145,7 +145,7 @@ danach                             → in Talstation (unsichtbar) bis zur Ausfah
 - Danach drei Karten:
   - **Seillänge:** „Tal → Berg (Bergfahrt)“ und „Berg → Tal (Talfahrt)“, in Metern (Vorgabe 2000 m)
   - **Bergstation:** „Verweildauer“ in Seilmetern (Wert offen). Die Talstation hat keine Verweildauer, sie läuft über DI4 und DI2.
-  - **Ausgänge:** je für Ausgang 1 (Bergstation) und Ausgang 2 (Talstation) „Vorlauf“ in Metern vor der Einfahrt
+  - **Ausgänge:** je für Ausgang 1 (Bergstation) und Ausgang 2 (Talstation) „Vorlauf“ in Metern vor der Einfahrt (Vorgabe 35 m, ca. 7 s bei 5 m/s)
     und „Impulslänge“ in Sekunden (Vorgabe 1,0 s)
 - Neben jedem Meter-Feld steht live der Wert in Impulsen (`Meter × 29`). Intern werden **Impulse** gespeichert.
 - Buttons „Abbrechen“ und „Speichern“, Link „Zurück zur Anzeige“.
@@ -166,8 +166,8 @@ Zustand vom Server (Socket.IO, ca. 30/s wie bisher), Beispiel:
   "speed_mps": 5.0,
   "rope_up_pulses": 58000, "rope_down_pulses": 58000,
   "dwell_berg_pulses": 0,
-  "output_berg": { "lead_pulses": 1450, "pulse_ms": 1000 },
-  "output_tal":  { "lead_pulses": 1450, "pulse_ms": 1000 },
+  "output_berg": { "lead_pulses": 1015, "pulse_ms": 1000 },
+  "output_tal":  { "lead_pulses": 1015, "pulse_ms": 1000 },
   "mark_pending": false,
   "deviation_warning": null,
   "chairs": [ { "id": 18, "section": "up", "meter": 620.4, "marked": true } ],
@@ -201,7 +201,6 @@ Feldnamen und Transport an die bestehende Chairlift-API anpassen.
 ## 9. Offene Punkte
 
 - Toleranz für die Abweichung an DI4 (Vorschlag 20 m)
-- Standardwert für den Vorlauf der Ausgänge
 - Bleibt der kurze Hinweis bei einem Ausgangsimpuls?
 - Passwort: wer legt es fest, Speicherort und Prüfung
 - Verweildauer Bergstation (Seilmeter)

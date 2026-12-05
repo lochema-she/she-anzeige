@@ -203,11 +203,11 @@
       <div class="card">
         <div><h2>Ausgänge</h2><p>Ein markierter Sessel löst den Ausgang so viele Meter vor der Einfahrt aus.</p></div>
         <div class="field-row"><label for="o1-lead">Ausgang 1 (Bergstation): Vorlauf</label>
-          <div class="field-line"><input id="o1-lead" type="number" min="0" class="field" value="50"><span>m</span><span class="pulses" data-for="o1-lead"></span></div></div>
+          <div class="field-line"><input id="o1-lead" type="number" min="0" class="field" value="35"><span>m</span><span class="pulses" data-for="o1-lead"></span></div></div>
         <div class="field-row"><label for="o1-len">Ausgang 1: Impulslänge</label>
           <div class="field-line"><input id="o1-len" type="number" min="0.1" step="0.1" class="field" value="1.0"><span>s</span></div></div>
         <div class="field-row"><label for="o2-lead">Ausgang 2 (Talstation): Vorlauf</label>
-          <div class="field-line"><input id="o2-lead" type="number" min="0" class="field" value="50"><span>m</span><span class="pulses" data-for="o2-lead"></span></div></div>
+          <div class="field-line"><input id="o2-lead" type="number" min="0" class="field" value="35"><span>m</span><span class="pulses" data-for="o2-lead"></span></div></div>
         <div class="field-row"><label for="o2-len">Ausgang 2: Impulslänge</label>
           <div class="field-line"><input id="o2-len" type="number" min="0.1" step="0.1" class="field" value="1.0"><span>s</span></div></div>
       </div>
@@ -230,7 +230,7 @@ const L_UP = 2000;           // Bergfahrt, Meter (≈ 58 000 Impulse)
 const L_DOWN = 2000;         // Talfahrt, Meter
 const D_BERG = 60;           // Verweildauer Bergstation, Meter — PLATZHALTER, echter Wert offen
 const D_TAL = 60;            // Weg durch die Talstation (nur Simulation; im echten System steuern DI4/DI2)
-const LEAD = { berg: 50, tal: 50 };   // Vorlauf der Ausgänge, Meter — Vorgabe offen
+const LEAD = { berg: 35, tal: 35 };   // Vorlauf der Ausgänge, Meter (Vorgabe 35 m ≈ 7 s bei 5 m/s)
 const PULSE_S = { berg: 1.0, tal: 1.0 }; // Impulslänge, Sekunden (einstellbar)
 const TOL = 20;              // Toleranz Abweichung an DI4, Meter — Vorschlag
 const TOTAL = L_UP + D_BERG + L_DOWN + D_TAL;
