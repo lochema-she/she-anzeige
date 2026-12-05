@@ -26,7 +26,10 @@ Bei Arbeiten an der Chairlift-Oberfläche oder -Logik zuerst `docs/chairlift-ui/
 - **Umlauf gegen den Uhrzeigersinn:** Talstation links, Bergstation rechts.
   **Bergfahrt ist die untere Linie** (links → rechts), **Talfahrt die obere** (rechts → links).
 - Sessel werden ohne Nummern angezeigt. Intern laufen die Nummern 1 bis 113 im Kreis.
-- Ein Sessel in einer Station ist unsichtbar und erscheint nach der eingestellten Verweildauer (Seilmeter) auf der anderen Seite.
+- Ein Sessel in einer Station ist unsichtbar. **Bergstation:** rein rechnerisch, er erscheint nach der eingestellten
+  Verweildauer (Seilmeter) auf der Talfahrt. **Talstation:** über Sensoren, DI4 (Einfahrt) blendet ihn aus,
+  DI2 (Ausfahrt) aktiviert ihn wieder bei 0. Keine Verweildauer in der Talstation.
+- Abweichung bei DI4: korrigieren und in der Talstation „Abweichung Sesselposition: Korrigiert“ anzeigen.
 - Einstellungen werden in Metern eingegeben und intern in Impulsen gespeichert.
 - Bedienung nur per Maus, Querformat, das Layout passt sich der Bildschirmgrösse an.
 
@@ -35,9 +38,11 @@ Bei Arbeiten an der Chairlift-Oberfläche oder -Logik zuerst `docs/chairlift-ui/
 | Signal | Klemme | Bedeutung |
 |---|---|---|
 | DI1 | 750-430 | Seil-Encoder, steigende Flanke = 1 Impuls |
-| DI2 | 750-430 | Näherungsschalter Talstation: Sessel fährt aus, Position auf 0 |
-| DI3 | 750-430 | Markiertaste: nächsten ausfahrenden Sessel markieren |
-| DO1 | 750-501 | Impuls 1 s, wenn ein markierter Sessel in die nächste Station einfährt |
+| DI2 | 750-430 | Näherungsschalter Talstation Ausfahrt: Sessel fährt aus, Position auf 0 |
+| DI3 | 750-430 | Markiertaste: nächsten aus der Talstation ausfahrenden Sessel markieren |
+| DI4 | 750-430 | Näherungsschalter Talstation Einfahrt: Sessel fährt ein, wird ausgeblendet |
+| DO1 | 750-501 | Impuls, wenn ein markierter Sessel die Bergstation erreicht (Vorlauf und Länge einstellbar) |
+| DO2 | 750-501 | Impuls, wenn ein markierter Sessel die Talstation erreicht (Vorlauf und Länge einstellbar) |
 
 ## Arbeitsweise
 
