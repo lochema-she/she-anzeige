@@ -1,0 +1,47 @@
+# she-anzeige – Stellungsanzeiger Sesselbahn
+
+Fork von `qitechgmbh/control` (QiTech Control: Rust-Backend mit EtherCAT, React/Electron-Frontend, eigenes NixOS).
+Die Sesselbahn ist darin eine eigene Maschine namens **Chairlift**.
+
+## Worum es geht
+
+Der Stellungsanzeiger zeigt dem Maschinisten in der Talstation live, wo jeder der 113 Sessel ist.
+Die Positionen werden aus den Impulsen eines Seil-Encoders berechnet (29 Impulse/m, einkanalig, keine Richtung),
+nicht pro Sessel gemessen.
+
+## Wichtige Orte
+
+| Bereich | Pfad |
+|---|---|
+| Maschinenlogik (Rust) | `machine_implementations/src/chairlift/` |
+| Oberfläche (React/Electron) | `electron/src/machines/chairlift/` |
+| WAGO-Treiber (gepatchte Kopie von `qitech_lib`) | `vendor/` |
+| NixOS-System | `nixos/`, `nixos-install.sh` |
+| **UI-Spezifikation und Mockup** | `docs/chairlift-ui/SPEC.md`, `docs/chairlift-ui/mockup.html` |
+
+Bei Arbeiten an der Chairlift-Oberfläche oder -Logik zuerst `docs/chairlift-ui/SPEC.md` lesen.
+
+## Feste Regeln
+
+- **Umlauf gegen den Uhrzeigersinn:** Talstation links, Bergstation rechts.
+  **Bergfahrt ist die untere Linie** (links → rechts), **Talfahrt die obere** (rechts → links).
+- Sessel werden ohne Nummern angezeigt. Intern laufen die Nummern 1 bis 113 im Kreis.
+- Ein Sessel in einer Station ist unsichtbar und erscheint nach der eingestellten Verweildauer (Seilmeter) auf der anderen Seite.
+- Einstellungen werden in Metern eingegeben und intern in Impulsen gespeichert.
+- Bedienung nur per Maus, Querformat, das Layout passt sich der Bildschirmgrösse an.
+
+## Hardware-Signale (WAGO 750-354 EtherCAT-Koppler)
+
+| Signal | Klemme | Bedeutung |
+|---|---|---|
+| DI1 | 750-430 | Seil-Encoder, steigende Flanke = 1 Impuls |
+| DI2 | 750-430 | Näherungsschalter Talstation: Sessel fährt aus, Position auf 0 |
+| DI3 | 750-430 | Markiertaste: nächsten ausfahrenden Sessel markieren |
+| DO1 | 750-501 | Impuls 1 s, wenn ein markierter Sessel in die nächste Station einfährt |
+
+## Arbeitsweise
+
+- Programmiert wird unter Windows, getestet direkt auf dem NixOS-Rechner an der Hardware.
+- Bestehende Chairlift-Tests müssen weiter laufen. Neue Logik mit Unit-Tests abdecken.
+- Offene Fachfragen (siehe `docs/chairlift-ui/SPEC.md`, Abschnitt 9) mit dem Nutzer klären, statt sie zu raten.
+- Änderungen an `vendor/` sparsam halten: Die Kopie von `qitech_lib` muss upstream gemeldet oder gepflegt werden.
