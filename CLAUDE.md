@@ -30,6 +30,7 @@ Bei Arbeiten an der Chairlift-Oberfläche oder -Logik zuerst `docs/chairlift-ui/
   Verweildauer (Seilmeter) auf der Talfahrt. **Talstation:** über Sensoren, DI4 (Einfahrt) blendet ihn aus,
   DI2 (Ausfahrt) aktiviert ihn wieder bei 0. Keine Verweildauer in der Talstation.
 - Abweichung bei DI4: korrigieren und in der Talstation „Abweichung Sesselposition: Korrigiert“ anzeigen.
+- Testknöpfe und Ausgangshinweise nur im **Testmodus**, der in den Einstellungen (hinter Passwort) eingeschaltet wird.
 - Einstellungen werden in Metern eingegeben und intern in Impulsen gespeichert.
 - Bedienung nur per Maus, Querformat, das Layout passt sich der Bildschirmgrösse an.
 

@@ -62,6 +62,9 @@
   .swatch{width:10px;height:10px;border-radius:3px;background:var(--chair)}
   .test{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
   .test-label{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin-right:4px}
+  .testbadge{margin-left:8px;background:var(--mark);color:var(--mark-ink);border-radius:6px;padding:2px 8px;font-weight:700;letter-spacing:.04em}
+  .check{display:flex;align-items:center;gap:10px;font-size:14px;cursor:pointer}
+  .check input{width:18px;height:18px;accent-color:var(--mark)}
   .toast{position:absolute;top:24px;left:50%;transform:translateX(-50%);background:var(--mark);color:var(--mark-ink);padding:10px 18px;border-radius:10px;font-size:14px;font-weight:600;box-shadow:0 8px 24px rgba(0,0,0,.4)}
   .overlay{position:absolute;inset:0;background:rgba(5,8,12,.62);display:flex;align-items:center;justify-content:center}
   .dialog{width:360px;background:var(--panel-2);border:1px solid var(--border-2);border-radius:14px;padding:24px;display:flex;flex-direction:column;gap:10px;box-shadow:0 16px 48px rgba(0,0,0,.5)}
@@ -88,7 +91,7 @@
 <div class="screen" id="screen-main">
   <div class="header">
     <div>
-      <div class="eyebrow">Sesselbahn Horneggli · Talstation</div>
+      <div class="eyebrow">Sesselbahn Horneggli · Talstation <span class="testbadge hidden" id="test-badge">Testmodus</span></div>
       <h1>Stellungsanzeiger</h1>
     </div>
     <div style="display:flex;flex-wrap:wrap;align-items:center;gap:12px">
@@ -138,7 +141,7 @@
         <span><svg width="14" height="18" viewBox="0 0 14 18" aria-hidden="true"><path d="M1 18V1" stroke="#F59E0B" stroke-width="1.6"/><path d="M1.5 1.5h10L9 5l2.5 3.5h-10z" fill="#F59E0B"/></svg>Markiert (<span id="marked-count" style="display:inline">0</span>)</span>
         <span style="color:var(--muted)">Klick auf einen Sessel: markieren oder Markierung entfernen</span>
       </div>
-      <div class="test">
+      <div class="test hidden" id="test-tools">
         <span class="test-label">Test</span>
         <button class="btn" onclick="sim.depart()" title="wie DI2">Abfahrt auslösen</button>
         <button class="btn" onclick="sim.pressMarkKey()" title="wie DI3">Markiertaste</button>
@@ -211,12 +214,16 @@
         <div class="field-row"><label for="o2-len">Ausgang 2: Impulslänge</label>
           <div class="field-line"><input id="o2-len" type="number" min="0.1" step="0.1" class="field" value="1.0"><span>s</span></div></div>
       </div>
+      <div class="card">
+        <div><h2>Testmodus</h2><p>Zeigt in der Anzeige die Testknöpfe „Abfahrt auslösen“ und „Markiertaste“ sowie einen Hinweis bei jedem Ausgangsimpuls. Im Normalbetrieb ausgeschaltet; nach einem Neustart wieder aus.</p></div>
+        <label class="check"><input id="s-test" type="checkbox"> Testmodus einschalten</label>
+      </div>
     </div>
     <div class="footer">
       <span style="font-size:13px;color:var(--muted)">Umrechnung: 29 Impulse pro Meter. Intern werden die Werte in Impulsen gespeichert.</span>
       <div style="display:flex;gap:10px">
         <button class="btn" onclick="showScreen('main')">Abbrechen</button>
-        <button class="btn primary" onclick="showScreen('main')">Speichern</button>
+        <button class="btn primary" onclick="saveSettings()">Speichern</button>
       </div>
     </div>
   </div>
@@ -350,6 +357,8 @@ function render(){
   document.getElementById('marked-count').textContent = sim.marked.size;
   document.getElementById('pending').classList.toggle('hidden', !sim.pending);
   document.getElementById('warn').classList.toggle('hidden', !sim.warn);
+  document.getElementById('test-tools').classList.toggle('hidden', !testMode);
+  document.getElementById('test-badge').classList.toggle('hidden', !testMode);
   document.getElementById('speed').textContent = sim.running ? SPEED.toFixed(1) : '0.0';
 }
 
@@ -371,7 +380,9 @@ function confirmDialog(){
 
 /* ---------- Toast ---------- */
 let toastTimer;
+let testMode = new URLSearchParams(location.search).has('test');
 function toast(text){
+  if (!testMode) return; // Hinweis bei Ausgangsimpuls nur im Testmodus
   const el = document.getElementById('toast');
   el.textContent = text; el.classList.remove('hidden');
   clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.add('hidden'), 2600);
@@ -383,7 +394,9 @@ function showScreen(name){
   document.getElementById('screen-settings').classList.toggle('hidden', name !== 'settings');
   if (name === 'settings'){ document.getElementById('lock').classList.remove('hidden'); document.getElementById('settings-form').classList.add('hidden'); document.getElementById('pw').value = ''; }
 }
+function saveSettings(){ testMode = document.getElementById('s-test').checked; showScreen('main'); render(); }
 function unlock(){ // Mockup: jedes Passwort wird akzeptiert
+  document.getElementById('s-test').checked = testMode;
   document.getElementById('lock').classList.add('hidden');
   document.getElementById('settings-form').classList.remove('hidden');
   updatePulses();

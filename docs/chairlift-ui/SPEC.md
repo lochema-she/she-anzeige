@@ -4,7 +4,7 @@ Vorlage für die neue Oberfläche der Maschine **Chairlift** (Fork von `qitechgm
 Grundlage: Project Brief vom 05.12.2026 (M Locher, Stand nach allen Antworten vom 05.12. abends) und Design-Entwurf vom 05.12.2026.
 
 - **`mockup.html`** in diesem Ordner ist die visuelle und funktionale Referenz. Im Browser öffnen, ohne Abhängigkeiten.
-  `mockup.html?warn` zeigt zusätzlich den Abweichungshinweis in der Talstation.
+  `mockup.html?warn` zeigt zusätzlich den Abweichungshinweis in der Talstation, `mockup.html?test` startet im Testmodus.
   Die JS-Simulation darin ersetzt nur den Server und ist **nicht** zu übernehmen.
 - Ziel-Ordner im Repo: `electron/src/machines/chairlift/` (Oberfläche), `machine_implementations/src/chairlift/` (Logik).
 - Bestehende Konventionen des Repos (React, Socket.IO-Anbindung, Styling, Komponentenstruktur) haben Vorrang vor
@@ -54,7 +54,8 @@ Von oben nach unten:
        **„Abweichung Sesselposition: Korrigiert“**.
    - **Fusszeile**
      - Legende: Sessel · Markiert (Anzahl) · Hinweis „Klick auf einen Sessel: markieren oder Markierung entfernen“
-     - Testbereich „TEST“: Buttons „Abfahrt auslösen“ und „Markiertaste“ (nur für Tests, siehe 5.7)
+     - Testbereich „TEST“: Buttons „Abfahrt auslösen“ und „Markiertaste“, **nur im Testmodus sichtbar** (siehe 5.7)
+   - Im Testmodus steht in der Kopfzeile neben der Überzeile ein oranges Schild „Testmodus“ (Vorschlag).
 
 Entfallen gegenüber der alten Anzeige: Zoom, Stationskästen mit Zählern, Fahrzeugzähler pro Richtung, Windgeschwindigkeit.
 
@@ -127,10 +128,12 @@ danach                             → in Talstation (unsichtbar) bis zur Ausfah
   Impuls aus: **DO1** vor der Bergstation, **DO2** vor der Talstation. Die Impulslänge ist pro Ausgang einstellbar (Vorgabe 1 s).
 - Ausgelöst wird an beiden Stationen **rechnerisch** (nicht über DI4), damit der Maschinist Zeit zum Reagieren hat.
 - Die Markierung wird gelöscht, wenn der Sessel in die Station einfährt. *(Annahme: bis dahin bleibt er sichtbar markiert.)*
-- In der Oberfläche erscheint kurz (ca. 2,5 s) ein Hinweis oben mittig, z. B.
-  „Ausgang 1: Impuls 1,0 s · markierter Sessel 35 m vor der Bergstation“. *Ob der Hinweis bleibt, noch klären.*
+- **Nur im Testmodus** erscheint kurz (ca. 2,5 s) ein Hinweis oben mittig, z. B.
+  „Ausgang 1: Impuls 1,0 s · markierter Sessel 35 m vor der Bergstation“. Im Normalbetrieb kein Hinweis.
 
-### 5.7 Testfunktionen
+### 5.7 Testfunktionen (Testmodus)
+- Alle Testfunktionen sind nur im **Testmodus** sichtbar. Er wird in den Einstellungen (hinter dem Passwort) eingeschaltet
+  und ist nach einem Neustart wieder aus (Vorschlag).
 - „Abfahrt auslösen“ macht dasselbe wie eine Flanke an DI2 (bisheriger Knopf, bleibt nur zum Testen).
 - Für DI4 gibt es bewusst **keinen** Testknopf.
 - „Markiertaste“ macht dasselbe wie eine Flanke an DI3.
@@ -147,6 +150,7 @@ danach                             → in Talstation (unsichtbar) bis zur Ausfah
   - **Bergstation:** „Verweildauer“ in Seilmetern (Wert offen). Die Talstation hat keine Verweildauer, sie läuft über DI4 und DI2.
   - **Ausgänge:** je für Ausgang 1 (Bergstation) und Ausgang 2 (Talstation) „Vorlauf“ in Metern vor der Einfahrt (Vorgabe 35 m, ca. 7 s bei 5 m/s)
     und „Impulslänge“ in Sekunden (Vorgabe 1,0 s)
+  - **Testmodus:** Schalter „Testmodus einschalten“. Blendet Testknöpfe und Ausgangshinweis in der Anzeige ein.
 - Neben jedem Meter-Feld steht live der Wert in Impulsen (`Meter × 29`). Intern werden **Impulse** gespeichert.
 - Buttons „Abbrechen“ und „Speichern“, Link „Zurück zur Anzeige“.
 - **Offen:** Wer das Passwort festlegt, und wo es gespeichert und geprüft wird (Vorschlag: Hash auf dem Server, nicht im Frontend).
@@ -179,7 +183,7 @@ Zustand vom Server (Socket.IO, ca. 30/s wie bisher), Beispiel:
 
 Befehle von der Oberfläche:
 `set_marked { id, marked }`, `trigger_departure` (Test DI2), `trigger_mark_key` (Test DI3),
-`set_settings { … , password }`.
+`set_settings { … , password }`, `set_test_mode { enabled, password }`.
 
 Feldnamen und Transport an die bestehende Chairlift-API anpassen.
 
@@ -195,13 +199,13 @@ Feldnamen und Transport an die bestehende Chairlift-API anpassen.
       Impulslänge; die Markierung verschwindet beim Einfahren.
 - [ ] Meterskala 0 bis Seillänge, Geschwindigkeit in m/s oben rechts.
 - [ ] Einstellungen nur nach Passwort; Seillänge, Verweildauer Berg, Vorlauf und Impulslänge pro Ausgang; Meter werden als Impulse gespeichert.
+- [ ] Testknöpfe und Ausgangshinweis erscheinen nur im Testmodus, der nur in den Einstellungen eingeschaltet werden kann.
 - [ ] Layout passt sich an Querformat-Bildschirme an, alles per Maus bedienbar.
 - [ ] Bestehende 20 Chairlift-Tests laufen weiter, neue Logik (Stationen, Sensoren, Markieren, Ausgänge, Warnung) ist mit Unit-Tests abgedeckt.
 
 ## 9. Offene Punkte
 
 - Toleranz für die Abweichung an DI4 (Vorschlag 20 m)
-- Bleibt der kurze Hinweis bei einem Ausgangsimpuls?
 - Passwort: wer legt es fest, Speicherort und Prüfung
 - Verweildauer Bergstation (Seilmeter)
 - Verbraucher an DO1 und DO2
