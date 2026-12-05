@@ -153,7 +153,8 @@ danach                             → in Talstation (unsichtbar) bis zur Ausfah
   - **Testmodus:** Schalter „Testmodus einschalten“. Blendet Testknöpfe und Ausgangshinweis in der Anzeige ein.
 - Neben jedem Meter-Feld steht live der Wert in Impulsen (`Meter × 29`). Intern werden **Impulse** gespeichert.
 - Buttons „Abbrechen“ und „Speichern“, Link „Zurück zur Anzeige“.
-- **Offen:** Wer das Passwort festlegt, und wo es gespeichert und geprüft wird (Vorschlag: Hash auf dem Server, nicht im Frontend).
+- **Passwort:** wird einmal im Programm festgelegt (Konstante im Rust-Server) und darf im Klartext stehen.
+  Vorschlag: im Server prüfen, damit es nicht im Frontend-Code steht. Keine Oberfläche zum Ändern.
 
 ## 7. Aufteilung Server / Oberfläche (Vorschlag)
 
@@ -206,7 +207,6 @@ Feldnamen und Transport an die bestehende Chairlift-API anpassen.
 ## 9. Offene Punkte
 
 - Toleranz für die Abweichung an DI4 (Vorschlag 20 m)
-- Passwort: wer legt es fest, Speicherort und Prüfung
 - Verweildauer Bergstation (Seilmeter)
 - Verbraucher an DO1 und DO2
 - Stützen-Positionen (für die Kann-Anforderung)
