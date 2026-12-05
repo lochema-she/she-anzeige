@@ -11,30 +11,62 @@ use crate::{MachineApi, QiTechMachine};
 use super::ChairliftMachine;
 
 impl ChairliftMachine {
-    /// Port on the WAGO 750-430 the encoder's single pulse channel is wired to
-    /// (Port1 == index 0).
-    const ENCODER_PORT: usize = 0;
+    /// Ports on the WAGO 750-430 (Port1 == index 0).
+    const ENCODER_PORT: usize = 0; // DI1
+    const VALLEY_EXIT_PORT: usize = 1; // DI2
+    const MARK_KEY_PORT: usize = 2; // DI3
+    const VALLEY_ENTRY_PORT: usize = 3; // DI4
 
-    fn read_encoder_input(&self) -> bool {
+    /// Reads DI1 to DI4 from the first 750-430 on the coupler.
+    fn read_inputs(&self) -> [bool; 4] {
         let coupler = self.wago_750_354.borrow();
-        coupler
+        let di = coupler
             .slot_devices
-            .first()
-            .and_then(|slot| slot.as_ref())
-            .and_then(|device| device.as_any().downcast_ref::<Wago750_430>())
-            .and_then(|di| di.get_input(Self::ENCODER_PORT).ok())
-            .unwrap_or(false)
+            .iter()
+            .flatten()
+            .find_map(|device| device.as_any().downcast_ref::<Wago750_430>());
+        let read = |port: usize| di.and_then(|di| di.get_input(port).ok()).unwrap_or(false);
+        [
+            read(Self::ENCODER_PORT),
+            read(Self::VALLEY_EXIT_PORT),
+            read(Self::MARK_KEY_PORT),
+            read(Self::VALLEY_ENTRY_PORT),
+        ]
     }
 
-    /// Samples the encoder's digital input and counts a rope pulse on every
-    /// rising edge. Single-channel wiring: direction is not detected, the rope
-    /// is always assumed to move forward.
-    fn poll_encoder(&mut self) {
-        let current = self.read_encoder_input();
-        if current && !self.last_encoder_input {
+    /// Samples DI1 to DI4. DI1 counts a rope pulse on every rising edge
+    /// (single channel, always forward). DI2 to DI4 are debounced and act on
+    /// their rising edge.
+    fn poll_inputs(&mut self, now: Instant) {
+        let [encoder, valley_exit, mark_key, valley_entry] = self.read_inputs();
+
+        if encoder && !self.last_encoder_input {
             self.process_encoder_pulse();
         }
-        self.last_encoder_input = current;
+        self.last_encoder_input = encoder;
+
+        let pulses = self
+            .virtual_encoder
+            .tick(now, self.tracker.config().pulses_per_meter);
+        self.tracker.add_pulses(pulses);
+
+        // Einfahrt vor Ausfahrt auswerten, damit bei gleichzeitigen Flanken der
+        // einfahrende Sessel gelöscht wird, bevor der nächste ausfährt.
+        if self.valley_entry_input.update(valley_entry, now) {
+            self.valley_entry();
+        }
+        if self.mark_key_input.update(mark_key, now) {
+            self.press_mark_key();
+        }
+        if self.valley_exit_input.update(valley_exit, now) {
+            self.departure();
+        }
+
+        self.speed.update(
+            now,
+            self.tracker.total_pulses(),
+            self.tracker.config().pulses_per_meter,
+        );
     }
 }
 
@@ -44,9 +76,9 @@ impl Machine for ChairliftMachine {
             self.act_machine_message(msg);
         }
 
-        self.poll_encoder();
-
         let now = Instant::now();
+        self.poll_inputs(now);
+
         if now.duration_since(self.last_state_emit) > Duration::from_secs_f64(1.0 / 30.0) {
             self.emit_state();
             self.last_state_emit = now;

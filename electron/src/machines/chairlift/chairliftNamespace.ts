@@ -22,11 +22,25 @@ export const chairStatusSchema = z.enum([
 
 export type ChairStatus = z.infer<typeof chairStatusSchema>;
 
+/** Abschnitt des Umlaufs, siehe docs/chairlift-ui/SPEC.md 5.1 */
+export const chairSectionSchema = z.enum([
+  "NotActive",
+  "Up",
+  "MountainStation",
+  "Down",
+  "ValleyStation",
+]);
+
+export type ChairSection = z.infer<typeof chairSectionSchema>;
+
 export const chairEventSchema = z.object({
   id: z.number(),
   status: chairStatusSchema,
+  section: chairSectionSchema,
   position_pulses: z.number(),
   position_meters: z.number(),
+  meter: z.number(),
+  marked: z.boolean(),
 });
 
 export const stateEventSchema = eventSchema(
@@ -38,6 +52,21 @@ export const stateEventSchema = eventSchema(
     mountain_to_valley_pulses: z.number(),
     mountain_station_pulses: z.number(),
     valley_station_pulses: z.number(),
+    dwell_berg_pulses: z.number(),
+    pulses_per_meter: z.number(),
+    speed_mps: z.number(),
+    mark_pending: z.boolean(),
+    deviation_warning: z.object({ meters: z.number().nullable() }).nullable(),
+    virtual_encoder: z.object({
+      enabled: z.boolean(),
+      speed_mps: z.number(),
+    }),
+    inputs: z.object({
+      di1: z.boolean(),
+      di2: z.boolean(),
+      di3: z.boolean(),
+      di4: z.boolean(),
+    }),
     chairs: z.array(chairEventSchema),
   }),
 );

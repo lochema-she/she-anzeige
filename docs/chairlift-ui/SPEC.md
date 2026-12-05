@@ -31,7 +31,7 @@ Bedienung **nur per Maus**, kein Touch. Querformat, Layout passt sich der Bildsc
 | DO1 | WAGO 750-501 | Impuls, wenn ein markierter Sessel in die **Bergstation** einfährt (Länge einstellbar) |
 | DO2 | WAGO 750-501 | Impuls, wenn ein markierter Sessel in die **Talstation** einfährt (Länge einstellbar) |
 
-DI2, DI3, DI4, DO1 und DO2 sind im Code **noch nicht angebunden** (Stand 05.12.).
+DI2, DI3 und DI4 sind seit Schritt 1 (Server-Logik) angebunden, DO1 und DO2 folgen in Schritt 2.
 
 ## 3. Layout (Hauptanzeige)
 

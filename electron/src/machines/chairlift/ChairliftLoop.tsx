@@ -3,15 +3,16 @@ import {
   LOOP_RADIUS,
   LOOP_STRAIGHT_LENGTH,
   LoopLayout,
-  pulsesToPoint,
+  chairToPoint,
   trackOutlinePath,
 } from "./chairliftLayout";
-import { ChairStatus } from "./chairliftNamespace";
+import { ChairSection } from "./chairliftNamespace";
 
 type Chair = {
   id: number;
-  status: ChairStatus;
-  position_pulses: number;
+  section: ChairSection;
+  meter: number;
+  marked: boolean;
 };
 
 type Props = {
@@ -19,19 +20,22 @@ type Props = {
   layout: LoopLayout;
 };
 
-const statusColor: Record<ChairStatus, string> = {
-  OnRope: "#2563eb",
-  ValleyStation: "#16a34a",
-  MountainStation: "#ea580c",
-  NotActive: "#9ca3af",
-};
+const CHAIR_COLOR = "#2563eb";
+const MARK_COLOR = "#F59E0B";
 
+/**
+ * Übergangsanzeige bis zur neuen Oberfläche (Schritt 3): Bergfahrt unten
+ * (links → rechts), Talfahrt oben (rechts → links). Sessel in den Stationen
+ * sind unsichtbar.
+ */
 export function ChairliftLoop({ chairs, layout }: Props) {
   const width = LOOP_STRAIGHT_LENGTH + 2 * LOOP_RADIUS;
   const height = 2 * LOOP_RADIUS;
   const padding = 28;
 
-  const activeChairs = chairs.filter((chair) => chair.status !== "NotActive");
+  const visibleChairs = chairs.filter(
+    (chair) => chair.section === "Up" || chair.section === "Down",
+  );
 
   return (
     <svg
@@ -62,20 +66,35 @@ export function ChairliftLoop({ chairs, layout }: Props) {
       >
         Bergstation
       </text>
+      <text
+        x={LOOP_RADIUS + LOOP_STRAIGHT_LENGTH}
+        y={14}
+        textAnchor="end"
+        className="fill-muted-foreground text-xs"
+      >
+        ← Talfahrt
+      </text>
+      <text
+        x={LOOP_RADIUS}
+        y={height + 20}
+        className="fill-muted-foreground text-xs"
+      >
+        Bergfahrt →
+      </text>
 
-      {activeChairs.map((chair) => {
-        const { x, y } = pulsesToPoint(chair.position_pulses, layout);
+      {visibleChairs.map((chair) => {
+        const { x, y } = chairToPoint(chair.section, chair.meter, layout);
         return (
           <circle
             key={chair.id}
             cx={x}
             cy={y}
-            r={6}
-            fill={statusColor[chair.status]}
+            r={chair.marked ? 8 : 6}
+            fill={chair.marked ? MARK_COLOR : CHAIR_COLOR}
             stroke="white"
             strokeWidth={1.5}
           >
-            <title>{`Sessel ${chair.id} – ${chair.status}`}</title>
+            <title>{`Sessel ${chair.id} – ${chair.meter.toFixed(1)} m`}</title>
           </circle>
         );
       })}

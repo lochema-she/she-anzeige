@@ -3,6 +3,7 @@ export type LoopLayout = {
   mountainToValleyPulses: number;
   mountainStationPulses: number;
   valleyStationPulses: number;
+  pulsesPerMeter: number;
 };
 
 export const LOOP_STRAIGHT_LENGTH = 520;
@@ -68,6 +69,29 @@ export function pulsesToPoint(pulses: number, layout: LoopLayout): Point {
   // Bottom straight: mountain -> valley, right to left.
   const f = b4 > b3 ? (p - b3) / (b4 - b3) : 0;
   return { x: R + W - f * W, y: 2 * R };
+}
+
+/**
+ * Punkt eines Sessels auf der Strecke: Bergfahrt auf der unteren Linie
+ * (links → rechts), Talfahrt auf der oberen (rechts → links). `meter` ist die
+ * Position auf der Meterskala, 0 m = Talstation.
+ */
+export function chairToPoint(
+  section: string,
+  meter: number,
+  layout: LoopLayout,
+): Point {
+  const R = LOOP_RADIUS;
+  const W = LOOP_STRAIGHT_LENGTH;
+  const ppm = layout.pulsesPerMeter > 0 ? layout.pulsesPerMeter : 1;
+  const lengthPulses =
+    section === "Down"
+      ? layout.mountainToValleyPulses
+      : layout.valleyToMountainPulses;
+  const lengthMeters = lengthPulses / ppm;
+  const f =
+    lengthMeters > 0 ? Math.min(Math.max(meter / lengthMeters, 0), 1) : 0;
+  return { x: R + f * W, y: section === "Down" ? 0 : 2 * R };
 }
 
 export function trackOutlinePath(): string {

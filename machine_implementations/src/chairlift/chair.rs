@@ -10,11 +10,31 @@ pub enum ChairState {
     ValleyStation,
 }
 
+/// Abschnitt des Umlaufs, in dem sich ein aktiver Sessel rechnerisch befindet
+/// (SPEC 5.1). Positionen gezählt ab der Ausfahrt der Talstation.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub enum ChairSection {
+    /// In der Talstation, nicht auf dem Seil (nach DI4, bis zur nächsten Ausfahrt DI2).
+    NotActive,
+    /// Bergfahrt, untere Linie, Tal → Berg (sichtbar).
+    Up,
+    /// In der Bergstation, rein rechnerisch für die Verweildauer (unsichtbar).
+    MountainStation,
+    /// Talfahrt, obere Linie, Berg → Tal (sichtbar).
+    Down,
+    /// Rechnerisch schon am Ende der Talfahrt, aber DI4 hat ihn noch nicht
+    /// gelöscht (unsichtbar).
+    ValleyStation,
+}
+
 #[derive(Debug, Clone, Copy)]
 pub struct Chair {
     pub id: u16,
     pub start_position: RopePosition,
     pub state: ChairState,
+    /// Stand des fortlaufenden Impulszählers bei der letzten Ausfahrt (DI2).
+    pub departed_at_pulse: u64,
+    pub marked: bool,
 }
 
 impl Chair {
@@ -23,7 +43,27 @@ impl Chair {
             id,
             start_position,
             state: ChairState::NotActive,
+            departed_at_pulse: 0,
+            marked: false,
         }
+    }
+
+    /// Ausfahrt aus der Talstation (DI2): Sessel wird aktiv, Position 0.
+    pub fn depart(&mut self, total_pulses: u64, rope_position: RopePosition) {
+        self.activate(rope_position);
+        self.departed_at_pulse = total_pulses;
+    }
+
+    /// Einfahrt in die Talstation (DI4): Sessel wird unsichtbar und inaktiv.
+    pub fn deactivate(&mut self) {
+        self.state = ChairState::NotActive;
+        self.marked = false;
+    }
+
+    /// Umlaufposition `s` in Impulsen seit der letzten Ausfahrt, `None` wenn inaktiv.
+    pub fn traveled(&self, total_pulses: u64) -> Option<u64> {
+        self.is_active()
+            .then(|| total_pulses.saturating_sub(self.departed_at_pulse))
     }
 
     pub fn activate(&mut self, start_position: RopePosition) {

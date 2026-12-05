@@ -7,6 +7,18 @@ import { useChairliftNamespace } from "./chairliftNamespace";
 import z from "zod";
 import { useMachineMutate } from "@/client/useClient";
 
+const mutationSchema = z.union([
+  z.literal("Departure"),
+  z.literal("MarkKey"),
+  z.object({ SetMarked: z.object({ id: z.number(), marked: z.boolean() }) }),
+  z.object({ SetVirtualEncoder: z.object({ enabled: z.boolean() }) }),
+  z.object({
+    SetVirtualEncoderSpeed: z.object({ speed_mps: z.number() }),
+  }),
+]);
+
+type Mutation = z.infer<typeof mutationSchema>;
+
 export function useChairlift() {
   const { serial: serialString } = chairlift1SerialRoute.useParams();
   const machineIdentification: MachineIdentificationUnique = useMemo(() => {
@@ -34,20 +46,24 @@ export function useChairlift() {
 
   const { state } = useChairliftNamespace(machineIdentification);
 
-  const { request: requestDeparture, isLoading: isDepartureLoading } =
-    useMachineMutate(z.literal("Departure"));
+  const { request, isLoading: isMutating } = useMachineMutate(mutationSchema);
 
-  const departure = () => {
-    requestDeparture({
-      machine_identification_unique: machineIdentification,
-      data: "Departure",
-    });
-  };
+  const mutate = (data: Mutation) =>
+    request({ machine_identification_unique: machineIdentification, data });
 
   return {
     state: state?.data,
     isLoading: !state,
-    departure,
-    isDepartureLoading,
+    isMutating,
+    /** Test: wirkt wie DI2 (Ausfahrt Talstation) */
+    departure: () => mutate("Departure"),
+    /** Test: wirkt wie DI3 (Markiertaste) */
+    pressMarkKey: () => mutate("MarkKey"),
+    setMarked: (id: number, marked: boolean) =>
+      mutate({ SetMarked: { id, marked } }),
+    setVirtualEncoder: (enabled: boolean) =>
+      mutate({ SetVirtualEncoder: { enabled } }),
+    setVirtualEncoderSpeed: (speed_mps: number) =>
+      mutate({ SetVirtualEncoderSpeed: { speed_mps } }),
   };
 }
