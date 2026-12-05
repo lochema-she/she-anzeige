@@ -46,6 +46,7 @@
   .berg .loop{left:-1px;border-left:0;border-radius:0 60px 60px 0}
   .station-name{position:absolute;top:14px;font-size:14px;font-weight:600}
   .tal .station-name{left:14px} .berg .station-name{right:14px}
+  .warn{position:absolute;left:10px;right:10px;top:44px;background:#3A2A0B;border:1px solid var(--mark);color:#FCD58A;border-radius:8px;padding:6px 8px;font-size:12px;line-height:1.3;font-weight:600}
   .pending{position:absolute;left:10px;right:10px;bottom:12px;background:#3A2A0B;border:1px solid var(--mark);color:#FCD58A;border-radius:8px;padding:6px 8px;font-size:12px;line-height:1.3}
   .lanes{position:relative}
   .rope{position:absolute;left:0;right:0;height:2px;background:var(--rope)}
@@ -61,6 +62,9 @@
   .swatch{width:10px;height:10px;border-radius:3px;background:var(--chair)}
   .test{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
   .test-label{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin-right:4px}
+  .testbadge{margin-left:8px;background:var(--mark);color:var(--mark-ink);border-radius:6px;padding:2px 8px;font-weight:700;letter-spacing:.04em}
+  .check{display:flex;align-items:center;gap:10px;font-size:14px;cursor:pointer}
+  .check input{width:18px;height:18px;accent-color:var(--mark)}
   .toast{position:absolute;top:24px;left:50%;transform:translateX(-50%);background:var(--mark);color:var(--mark-ink);padding:10px 18px;border-radius:10px;font-size:14px;font-weight:600;box-shadow:0 8px 24px rgba(0,0,0,.4)}
   .overlay{position:absolute;inset:0;background:rgba(5,8,12,.62);display:flex;align-items:center;justify-content:center}
   .dialog{width:360px;background:var(--panel-2);border:1px solid var(--border-2);border-radius:14px;padding:24px;display:flex;flex-direction:column;gap:10px;box-shadow:0 16px 48px rgba(0,0,0,.5)}
@@ -87,7 +91,7 @@
 <div class="screen" id="screen-main">
   <div class="header">
     <div>
-      <div class="eyebrow">Sesselbahn Horneggli · Talstation</div>
+      <div class="eyebrow">Sesselbahn Horneggli · Talstation <span class="testbadge hidden" id="test-badge">Testmodus</span></div>
       <h1>Stellungsanzeiger</h1>
     </div>
     <div style="display:flex;flex-wrap:wrap;align-items:center;gap:12px">
@@ -110,6 +114,7 @@
       <div class="station tal">
         <div class="loop"></div>
         <div class="station-name">Talstation</div>
+        <div class="warn hidden" id="warn" role="alert">Abweichung Sesselposition: Korrigiert</div>
         <div class="pending hidden" id="pending">Nächste Ausfahrt wird markiert</div>
       </div>
       <div class="lanes" id="lanes">
@@ -136,10 +141,10 @@
         <span><svg width="14" height="18" viewBox="0 0 14 18" aria-hidden="true"><path d="M1 18V1" stroke="#F59E0B" stroke-width="1.6"/><path d="M1.5 1.5h10L9 5l2.5 3.5h-10z" fill="#F59E0B"/></svg>Markiert (<span id="marked-count" style="display:inline">0</span>)</span>
         <span style="color:var(--muted)">Klick auf einen Sessel: markieren oder Markierung entfernen</span>
       </div>
-      <div class="test">
+      <div class="test hidden" id="test-tools">
         <span class="test-label">Test</span>
-        <button class="btn" onclick="sim.depart()">Abfahrt auslösen</button>
-        <button class="btn" onclick="sim.pressMarkKey()">Markiertaste</button>
+        <button class="btn" onclick="sim.depart()" title="wie DI2">Abfahrt auslösen</button>
+        <button class="btn" onclick="sim.pressMarkKey()" title="wie DI3">Markiertaste</button>
       </div>
     </div>
   </div>
@@ -194,18 +199,31 @@
           <div class="field-line"><input id="s-down" type="number" min="0" class="field" value="2000"><span>m</span><span class="pulses" data-for="s-down"></span></div></div>
       </div>
       <div class="card">
-        <div><h2>Verweildauer in der Station</h2><p>Seilmeter, in denen ein Sessel in der Station unsichtbar ist.</p></div>
-        <div class="field-row"><label for="s-tal">Talstation</label>
-          <div class="field-line"><input id="s-tal" type="number" min="0" class="field" placeholder="[WERT]"><span>m</span><span class="pulses" data-for="s-tal"></span></div></div>
-        <div class="field-row"><label for="s-berg">Bergstation</label>
+        <div><h2>Bergstation</h2><p>Seilmeter, in denen ein Sessel in der Bergstation unsichtbar ist. Die Talstation läuft über die Sensoren (DI4, DI2) und hat keine Verweildauer.</p></div>
+        <div class="field-row"><label for="s-berg">Verweildauer</label>
           <div class="field-line"><input id="s-berg" type="number" min="0" class="field" placeholder="[WERT]"><span>m</span><span class="pulses" data-for="s-berg"></span></div></div>
+      </div>
+      <div class="card">
+        <div><h2>Ausgänge</h2><p>Ein markierter Sessel löst den Ausgang so viele Meter vor der Einfahrt aus.</p></div>
+        <div class="field-row"><label for="o1-lead">Ausgang 1 (Bergstation): Vorlauf</label>
+          <div class="field-line"><input id="o1-lead" type="number" min="0" class="field" value="35"><span>m</span><span class="pulses" data-for="o1-lead"></span></div></div>
+        <div class="field-row"><label for="o1-len">Ausgang 1: Impulslänge</label>
+          <div class="field-line"><input id="o1-len" type="number" min="0.1" step="0.1" class="field" value="1.0"><span>s</span></div></div>
+        <div class="field-row"><label for="o2-lead">Ausgang 2 (Talstation): Vorlauf</label>
+          <div class="field-line"><input id="o2-lead" type="number" min="0" class="field" value="35"><span>m</span><span class="pulses" data-for="o2-lead"></span></div></div>
+        <div class="field-row"><label for="o2-len">Ausgang 2: Impulslänge</label>
+          <div class="field-line"><input id="o2-len" type="number" min="0.1" step="0.1" class="field" value="1.0"><span>s</span></div></div>
+      </div>
+      <div class="card">
+        <div><h2>Testmodus</h2><p>Zeigt in der Anzeige die Testknöpfe „Abfahrt auslösen“ und „Markiertaste“ sowie einen Hinweis bei jedem Ausgangsimpuls. Im Normalbetrieb ausgeschaltet; nach einem Neustart wieder aus.</p></div>
+        <label class="check"><input id="s-test" type="checkbox"> Testmodus einschalten</label>
       </div>
     </div>
     <div class="footer">
       <span style="font-size:13px;color:var(--muted)">Umrechnung: 29 Impulse pro Meter. Intern werden die Werte in Impulsen gespeichert.</span>
       <div style="display:flex;gap:10px">
         <button class="btn" onclick="showScreen('main')">Abbrechen</button>
-        <button class="btn primary" onclick="showScreen('main')">Speichern</button>
+        <button class="btn primary" onclick="saveSettings()">Speichern</button>
       </div>
     </div>
   </div>
@@ -218,7 +236,10 @@ const PPM = 29;              // Impulse pro Meter
 const L_UP = 2000;           // Bergfahrt, Meter (≈ 58 000 Impulse)
 const L_DOWN = 2000;         // Talfahrt, Meter
 const D_BERG = 60;           // Verweildauer Bergstation, Meter — PLATZHALTER, echter Wert offen
-const D_TAL = 60;            // Verweildauer Talstation, Meter — PLATZHALTER, echter Wert offen
+const D_TAL = 60;            // Weg durch die Talstation (nur Simulation; im echten System steuern DI4/DI2)
+const LEAD = { berg: 35, tal: 35 };   // Vorlauf der Ausgänge, Meter (Vorgabe 35 m ≈ 7 s bei 5 m/s)
+const PULSE_S = { berg: 1.0, tal: 1.0 }; // Impulslänge, Sekunden (einstellbar)
+const TOL = 20;              // Toleranz Abweichung an DI4, Meter — Vorschlag
 const TOTAL = L_UP + D_BERG + L_DOWN + D_TAL;
 const SPACING = TOTAL / N;
 const SPEED = 5;             // m/s
@@ -241,26 +262,54 @@ function meterOf(s){
 const pos = (i, off) => ((i * SPACING + off) % TOTAL + TOTAL) % TOTAL;
 
 /* ---------- Simulation (ersetzt im echten System den Rust-Server) ---------- */
+const IN_TAL = L_UP + D_BERG + L_DOWN;  // Umlaufposition der Talstation-Einfahrt
 const sim = {
   offset: 0, marked: new Set([17, 64]), pending: false, running: true,
+  hidden: new Set(),   // per DI4 gelöschte Sessel (unsichtbar bis zur Ausfahrt)
+  warn: false,
   tick(dt){
     if (!this.running) return;
     const next = (this.offset + SPEED * TIMELAPSE * dt) % TOTAL;
     for (let i = 0; i < N; i++){
-      const a = seg(pos(i, this.offset)), b = seg(pos(i, next));
-      if (a === b) continue;
-      if (this.marked.has(i) && (b === 'berg' || b === 'tal')){
-        this.marked.delete(i);
-        toast('Ausgang 1: Impuls 1 s · markierter Sessel in ' + (b === 'berg' ? 'Bergstation' : 'Talstation') + ' eingefahren');
+      const sa = pos(i, this.offset), sb = pos(i, next);
+      const a = seg(sa), b = seg(sb);
+      // Ausgänge: markierter Sessel erreicht den Vorlauf-Punkt vor der nächsten Station
+      if (this.marked.has(i)){
+        if (a === 'up' && sa < L_UP - LEAD.berg && sb >= L_UP - LEAD.berg)
+          toast(`Ausgang 1: Impuls ${PULSE_S.berg.toFixed(1)} s · markierter Sessel ${LEAD.berg} m vor der Bergstation`);
+        if (a === 'down' && sa < IN_TAL - LEAD.tal && sb >= IN_TAL - LEAD.tal)
+          toast(`Ausgang 2: Impuls ${PULSE_S.tal.toFixed(1)} s · markierter Sessel ${LEAD.tal} m vor der Talstation`);
       }
+      if (a === b) continue;
+      // Einfahrt in eine Station: Markierung löschen
+      if (b === 'berg' || b === 'tal') this.marked.delete(i);
+      // Simulation: DI4 löst genau bei der rechnerischen Einfahrt aus (keine Abweichung)
+      if (b === 'tal'){ this.hidden.delete(i); this.warn = false; }
       if (this.pending && a === 'tal' && b === 'up'){ this.marked.add(i); this.pending = false; }
     }
     this.offset = next;
   },
-  depart(){ // Positionskorrektur: nächster Sessel in der Talstation startet bei 0
+  arrive(){ // DI4 (kein Testknopf; in der Konsole aufrufbar: sim.arrive()): Sessel auf der Talfahrt, der am nächsten bei der Einfahrt ist, wird gelöscht
+    let best = -1, bestD = Infinity;
+    for (let i = 0; i < N; i++){
+      const s = pos(i, this.offset);
+      if (seg(s) !== 'down' || this.hidden.has(i)) continue;
+      const d = IN_TAL - s;
+      if (d < bestD){ bestD = d; best = i; }
+    }
+    if (best >= 0){ this.hidden.add(best); this.marked.delete(best); }
+    this.warn = best < 0 || bestD > TOL;   // Abweichung: korrigieren und Hinweis bis zur nächsten korrekten Einfahrt
+    render();
+  },
+  depart(){ // Test DI2: nächster Sessel in der Talstation startet bei 0
+    // Vereinfachung der Simulation: alle Sessel haben gleichen Abstand, deshalb wird der ganze Umlauf verschoben.
+    // Im echten System wird nur der ausfahrende Sessel auf 0 gesetzt (SPEC 5.2).
     let best = -1, bestS = -1;
     for (let i = 0; i < N; i++){ const s = pos(i, this.offset); if (seg(s) === 'tal' && s > bestS){ bestS = s; best = i; } }
-    if (best >= 0) this.offset = (this.offset + (TOTAL - bestS)) % TOTAL;
+    if (best >= 0){
+      this.offset = (this.offset + (TOTAL - bestS)) % TOTAL;
+      if (this.pending){ this.marked.add(best); this.pending = false; }
+    }
     render();
   },
   pressMarkKey(){ this.pending = true; render(); },
@@ -296,7 +345,7 @@ function buildChairs(){
 function render(){
   for (let i = 0; i < N; i++){
     const el = chairEls[i], s = pos(i, sim.offset), g = seg(s);
-    if (g !== 'up' && g !== 'down'){ el.style.display = 'none'; continue; }
+    if ((g !== 'up' && g !== 'down') || sim.hidden.has(i)){ el.style.display = 'none'; continue; }
     const m = meterOf(s), marked = sim.marked.has(i);
     el.style.display = '';
     el.style.left = (m / (g === 'up' ? L_UP : L_DOWN) * 100) + '%';
@@ -307,6 +356,9 @@ function render(){
   }
   document.getElementById('marked-count').textContent = sim.marked.size;
   document.getElementById('pending').classList.toggle('hidden', !sim.pending);
+  document.getElementById('warn').classList.toggle('hidden', !sim.warn);
+  document.getElementById('test-tools').classList.toggle('hidden', !testMode);
+  document.getElementById('test-badge').classList.toggle('hidden', !testMode);
   document.getElementById('speed').textContent = sim.running ? SPEED.toFixed(1) : '0.0';
 }
 
@@ -328,7 +380,9 @@ function confirmDialog(){
 
 /* ---------- Toast ---------- */
 let toastTimer;
+let testMode = new URLSearchParams(location.search).has('test');
 function toast(text){
+  if (!testMode) return; // Hinweis bei Ausgangsimpuls nur im Testmodus
   const el = document.getElementById('toast');
   el.textContent = text; el.classList.remove('hidden');
   clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.add('hidden'), 2600);
@@ -340,7 +394,9 @@ function showScreen(name){
   document.getElementById('screen-settings').classList.toggle('hidden', name !== 'settings');
   if (name === 'settings'){ document.getElementById('lock').classList.remove('hidden'); document.getElementById('settings-form').classList.add('hidden'); document.getElementById('pw').value = ''; }
 }
+function saveSettings(){ testMode = document.getElementById('s-test').checked; showScreen('main'); render(); }
 function unlock(){ // Mockup: jedes Passwort wird akzeptiert
+  document.getElementById('s-test').checked = testMode;
   document.getElementById('lock').classList.add('hidden');
   document.getElementById('settings-form').classList.remove('hidden');
   updatePulses();
@@ -354,7 +410,9 @@ function updatePulses(){
 document.querySelectorAll('#settings-form input').forEach(i => i.addEventListener('input', updatePulses));
 
 /* ---------- Start ---------- */
-buildScale(); buildChairs(); render();
+buildScale(); buildChairs();
+if (new URLSearchParams(location.search).has('warn')) sim.warn = true; // mockup.html?warn zeigt den Abweichungshinweis
+render();
 setInterval(() => { sim.tick(0.2); render(); }, 200);
 </script>
 </body>
