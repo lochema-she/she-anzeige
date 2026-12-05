@@ -62,6 +62,8 @@
   .swatch{width:10px;height:10px;border-radius:3px;background:var(--chair)}
   .test{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
   .test-label{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin-right:4px}
+  .virt-tag{color:var(--mark);font-weight:600}
+  .btn.on{background:var(--mark);border-color:var(--mark);color:var(--mark-ink);font-weight:600}
   .testbadge{margin-left:8px;background:var(--mark);color:var(--mark-ink);border-radius:6px;padding:2px 8px;font-weight:700;letter-spacing:.04em}
   .check{display:flex;align-items:center;gap:10px;font-size:14px;cursor:pointer}
   .check input{width:18px;height:18px;accent-color:var(--mark)}
@@ -95,7 +97,7 @@
       <h1>Stellungsanzeiger</h1>
     </div>
     <div style="display:flex;flex-wrap:wrap;align-items:center;gap:12px">
-      <div class="speed"><small>Seilgeschwindigkeit</small><b><span id="speed" style="font-size:28px;font-weight:600;color:var(--text)">5.0</span> <span>m/s</span></b></div>
+      <div class="speed"><small>Seilgeschwindigkeit <span class="virt-tag hidden" id="virt-tag">· virtuell</span></small><b><span id="speed" style="font-size:28px;font-weight:600;color:var(--text)">5.0</span> <span>m/s</span></b></div>
       <button class="btn" style="padding:12px 16px" onclick="showScreen('settings')">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
         Einstellungen
@@ -143,6 +145,7 @@
       </div>
       <div class="test hidden" id="test-tools">
         <span class="test-label">Test</span>
+        <button class="btn" id="virt-btn" onclick="toggleVirtual()" title="erzeugt Encoder-Impulse statt DI1">Impulsgeber: Aus</button>
         <button class="btn" onclick="sim.depart()" title="wie DI2">Abfahrt auslösen</button>
         <button class="btn" onclick="sim.pressMarkKey()" title="wie DI3">Markiertaste</button>
       </div>
@@ -215,8 +218,10 @@
           <div class="field-line"><input id="o2-len" type="number" min="0.1" step="0.1" class="field" value="1.0"><span>s</span></div></div>
       </div>
       <div class="card">
-        <div><h2>Testmodus</h2><p>Zeigt in der Anzeige die Testknöpfe „Abfahrt auslösen“ und „Markiertaste“ sowie einen Hinweis bei jedem Ausgangsimpuls. Im Normalbetrieb ausgeschaltet; nach einem Neustart wieder aus.</p></div>
+        <div><h2>Testmodus</h2><p>Zeigt in der Anzeige die Testknöpfe „Impulsgeber“, „Abfahrt auslösen“ und „Markiertaste“ sowie einen Hinweis bei jedem Ausgangsimpuls. Im Normalbetrieb ausgeschaltet; nach einem Neustart wieder aus.</p></div>
         <label class="check"><input id="s-test" type="checkbox"> Testmodus einschalten</label>
+        <div class="field-row"><label for="s-virt">Virtueller Impulsgeber: Geschwindigkeit</label>
+          <div class="field-line"><input id="s-virt" type="number" min="0" max="10" step="0.1" class="field" value="5.0"><span>m/s</span><span id="virt-pps" style="font-size:13px;color:var(--muted)"></span></div></div>
       </div>
     </div>
     <div class="footer">
@@ -242,7 +247,7 @@ const PULSE_S = { berg: 1.0, tal: 1.0 }; // Impulslänge, Sekunden (einstellbar)
 const TOL = 20;              // Toleranz Abweichung an DI4, Meter — Vorschlag
 const TOTAL = L_UP + D_BERG + L_DOWN + D_TAL;
 const SPACING = TOTAL / N;
-const SPEED = 5;             // m/s
+const SPEED = 5;             // m/s, echtes Seil (in der Simulation)
 const TIMELAPSE = 1;         // >1 beschleunigt die Simulation
 
 /* Umlaufposition s (Meter ab Talstations-Ausfahrt) -> Abschnitt */
@@ -264,12 +269,13 @@ const pos = (i, off) => ((i * SPACING + off) % TOTAL + TOTAL) % TOTAL;
 /* ---------- Simulation (ersetzt im echten System den Rust-Server) ---------- */
 const IN_TAL = L_UP + D_BERG + L_DOWN;  // Umlaufposition der Talstation-Einfahrt
 const sim = {
-  offset: 0, marked: new Set([17, 64]), pending: false, running: true,
+  offset: 0, marked: new Set([17, 64]), pending: false, running: true, virtual: false,
+  speed(){ return this.virtual ? virtSpeed : SPEED; }, // virtueller Impulsgeber ersetzt DI1
   hidden: new Set(),   // per DI4 gelöschte Sessel (unsichtbar bis zur Ausfahrt)
   warn: false,
   tick(dt){
     if (!this.running) return;
-    const next = (this.offset + SPEED * TIMELAPSE * dt) % TOTAL;
+    const next = (this.offset + this.speed() * TIMELAPSE * dt) % TOTAL;
     for (let i = 0; i < N; i++){
       const sa = pos(i, this.offset), sb = pos(i, next);
       const a = seg(sa), b = seg(sb);
@@ -359,7 +365,10 @@ function render(){
   document.getElementById('warn').classList.toggle('hidden', !sim.warn);
   document.getElementById('test-tools').classList.toggle('hidden', !testMode);
   document.getElementById('test-badge').classList.toggle('hidden', !testMode);
-  document.getElementById('speed').textContent = sim.running ? SPEED.toFixed(1) : '0.0';
+  const vb = document.getElementById('virt-btn');
+  vb.textContent = 'Impulsgeber: ' + (sim.virtual ? 'Ein' : 'Aus'); vb.classList.toggle('on', sim.virtual);
+  document.getElementById('virt-tag').classList.toggle('hidden', !sim.virtual);
+  document.getElementById('speed').textContent = sim.running ? sim.speed().toFixed(1) : '0.0';
 }
 
 /* ---------- Dialog ---------- */
@@ -381,6 +390,8 @@ function confirmDialog(){
 /* ---------- Toast ---------- */
 let toastTimer;
 let testMode = new URLSearchParams(location.search).has('test');
+let virtSpeed = 5.0;   // m/s, aus den Einstellungen (Testmodus)
+function toggleVirtual(){ sim.virtual = !sim.virtual; render(); }
 function toast(text){
   if (!testMode) return; // Hinweis bei Ausgangsimpuls nur im Testmodus
   const el = document.getElementById('toast');
@@ -394,7 +405,10 @@ function showScreen(name){
   document.getElementById('screen-settings').classList.toggle('hidden', name !== 'settings');
   if (name === 'settings'){ document.getElementById('lock').classList.remove('hidden'); document.getElementById('settings-form').classList.add('hidden'); document.getElementById('pw').value = ''; }
 }
-function saveSettings(){ testMode = document.getElementById('s-test').checked; showScreen('main'); render(); }
+function saveSettings(){ testMode = document.getElementById('s-test').checked;
+  const v = parseFloat(document.getElementById('s-virt').value); if (!isNaN(v) && v >= 0) virtSpeed = v;
+  if (!testMode) sim.virtual = false; // Testmodus aus = Impulsgeber aus
+  showScreen('main'); render(); }
 function unlock(){ // Mockup: jedes Passwort wird akzeptiert
   document.getElementById('s-test').checked = testMode;
   document.getElementById('lock').classList.add('hidden');
@@ -402,11 +416,14 @@ function unlock(){ // Mockup: jedes Passwort wird akzeptiert
   updatePulses();
 }
 function updatePulses(){
+  const vv = parseFloat(document.getElementById('s-virt').value);
+  document.getElementById('virt-pps').textContent = '= ' + (isNaN(vv) ? '–' : Math.round(vv * PPM)) + ' Impulse/s';
   document.querySelectorAll('.pulses').forEach(el => {
     const v = parseFloat(document.getElementById(el.dataset.for).value);
     el.textContent = '= ' + (isNaN(v) ? '–' : Math.round(v * PPM).toLocaleString('de-CH')) + ' Impulse';
   });
 }
+document.getElementById('s-virt').addEventListener('input', updatePulses);
 document.querySelectorAll('#settings-form input').forEach(i => i.addEventListener('input', updatePulses));
 
 /* ---------- Start ---------- */

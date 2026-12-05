@@ -54,7 +54,7 @@ Von oben nach unten:
        **„Abweichung Sesselposition: Korrigiert“**.
    - **Fusszeile**
      - Legende: Sessel · Markiert (Anzahl) · Hinweis „Klick auf einen Sessel: markieren oder Markierung entfernen“
-     - Testbereich „TEST“: Buttons „Abfahrt auslösen“ und „Markiertaste“, **nur im Testmodus sichtbar** (siehe 5.7)
+     - Testbereich „TEST“: Buttons „Impulsgeber: Ein/Aus“, „Abfahrt auslösen“ und „Markiertaste“, **nur im Testmodus sichtbar** (siehe 5.7)
    - Im Testmodus steht in der Kopfzeile neben der Überzeile ein oranges Schild „Testmodus“ (Vorschlag).
 
 Entfallen gegenüber der alten Anzeige: Zoom, Stationskästen mit Zählern, Fahrzeugzähler pro Richtung, Windgeschwindigkeit.
@@ -137,6 +137,15 @@ danach                             → in Talstation (unsichtbar) bis zur Ausfah
 - „Abfahrt auslösen“ macht dasselbe wie eine Flanke an DI2 (bisheriger Knopf, bleibt nur zum Testen).
 - Für DI4 gibt es bewusst **keinen** Testknopf.
 - „Markiertaste“ macht dasselbe wie eine Flanke an DI3.
+- **Virtueller Impulsgeber** („Impulsgeber: Ein/Aus“): erzeugt im Server Encoder-Impulse wie DI1, mit der in den
+  Einstellungen gewählten Geschwindigkeit (Vorgabe 5,0 m/s = 145 Impulse/s). Damit lässt sich die Anzeige ohne
+  laufendes Seil testen.
+  - Ein- und ausschaltbar über den Knopf im Testbereich. Eingeschaltet ist der Knopf orange und bei der
+    Seilgeschwindigkeit steht „· virtuell“.
+  - Simuliert **nur** den Encoder. DI2 und DI4 werden nicht simuliert; die Abfahrt gibt man von Hand mit
+    „Abfahrt auslösen“.
+  - Solange er läuft, werden echte DI1-Impulse ignoriert, damit sich die beiden nicht addieren.
+  - Wird der Testmodus ausgeschaltet, geht auch der Impulsgeber aus.
 
 ### 5.8 Seilgeschwindigkeit
 - Aus der Impulsrate berechnet: `v = Impulse pro Sekunde / 29` in m/s, angezeigt mit einer Nachkommastelle.
@@ -151,6 +160,7 @@ danach                             → in Talstation (unsichtbar) bis zur Ausfah
   - **Ausgänge:** je für Ausgang 1 (Bergstation) und Ausgang 2 (Talstation) „Vorlauf“ in Metern vor der Einfahrt (Vorgabe 35 m, ca. 7 s bei 5 m/s)
     und „Impulslänge“ in Sekunden (Vorgabe 1,0 s)
   - **Testmodus:** Schalter „Testmodus einschalten“. Blendet Testknöpfe und Ausgangshinweis in der Anzeige ein.
+    Dazu „Virtueller Impulsgeber: Geschwindigkeit“ in m/s (Vorgabe 5,0), daneben live die Impulse pro Sekunde.
 - Neben jedem Meter-Feld steht live der Wert in Impulsen (`Meter × 29`). Intern werden **Impulse** gespeichert.
 - Buttons „Abbrechen“ und „Speichern“, Link „Zurück zur Anzeige“.
 - **Passwort:** wird einmal im Programm festgelegt (Konstante im Rust-Server) und darf im Klartext stehen.
@@ -169,6 +179,7 @@ Zustand vom Server (Socket.IO, ca. 30/s wie bisher), Beispiel:
 ```json
 {
   "speed_mps": 5.0,
+  "test_mode": false, "virtual_encoder": false,
   "rope_up_pulses": 58000, "rope_down_pulses": 58000,
   "dwell_berg_pulses": 0,
   "output_berg": { "lead_pulses": 1015, "pulse_ms": 1000 },
@@ -184,7 +195,7 @@ Zustand vom Server (Socket.IO, ca. 30/s wie bisher), Beispiel:
 
 Befehle von der Oberfläche:
 `set_marked { id, marked }`, `trigger_departure` (Test DI2), `trigger_mark_key` (Test DI3),
-`set_settings { … , password }`, `set_test_mode { enabled, password }`.
+`set_settings { … , password }`, `set_test_mode { enabled, password }`, `set_virtual_encoder { enabled }` (Geschwindigkeit über `set_settings`).
 
 Feldnamen und Transport an die bestehende Chairlift-API anpassen.
 
@@ -201,6 +212,8 @@ Feldnamen und Transport an die bestehende Chairlift-API anpassen.
 - [ ] Meterskala 0 bis Seillänge, Geschwindigkeit in m/s oben rechts.
 - [ ] Einstellungen nur nach Passwort; Seillänge, Verweildauer Berg, Vorlauf und Impulslänge pro Ausgang; Meter werden als Impulse gespeichert.
 - [ ] Testknöpfe und Ausgangshinweis erscheinen nur im Testmodus, der nur in den Einstellungen eingeschaltet werden kann.
+- [ ] Der virtuelle Impulsgeber lässt sich im Testmodus ein- und ausschalten, bewegt die Sessel mit der eingestellten
+      Geschwindigkeit und simuliert DI2/DI4 nicht.
 - [ ] Layout passt sich an Querformat-Bildschirme an, alles per Maus bedienbar.
 - [ ] Bestehende 20 Chairlift-Tests laufen weiter, neue Logik (Stationen, Sensoren, Markieren, Ausgänge, Warnung) ist mit Unit-Tests abgedeckt.
 

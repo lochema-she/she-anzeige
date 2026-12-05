@@ -31,6 +31,7 @@ Bei Arbeiten an der Chairlift-Oberfläche oder -Logik zuerst `docs/chairlift-ui/
   DI2 (Ausfahrt) aktiviert ihn wieder bei 0. Keine Verweildauer in der Talstation.
 - Abweichung bei DI4: korrigieren und in der Talstation „Abweichung Sesselposition: Korrigiert“ anzeigen.
 - Testknöpfe und Ausgangshinweise nur im **Testmodus**, der in den Einstellungen (hinter Passwort) eingeschaltet wird.
+  Dazu gehört ein ein- und ausschaltbarer **virtueller Impulsgeber** (ersetzt DI1, simuliert DI2/DI4 nicht).
 - Das Einstellungs-Passwort ist fest im Programm hinterlegt (Klartext erlaubt), siehe SPEC Abschnitt 6.
 - Einstellungen werden in Metern eingegeben und intern in Impulsen gespeichert.
 - Bedienung nur per Maus, Querformat, das Layout passt sich der Bildschirmgrösse an.
