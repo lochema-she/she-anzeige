@@ -144,7 +144,7 @@ danach                             → in Talstation (unsichtbar) bis zur Ausfah
     Seilgeschwindigkeit steht „· virtuell“.
   - Simuliert **nur** den Encoder. DI2 und DI4 werden nicht simuliert; die Abfahrt gibt man von Hand mit
     „Abfahrt auslösen“.
-  - Solange er läuft, werden echte DI1-Impulse ignoriert (Vorschlag, damit sich die beiden nicht addieren).
+  - Solange er läuft, werden echte DI1-Impulse ignoriert, damit sich die beiden nicht addieren.
   - Wird der Testmodus ausgeschaltet, geht auch der Impulsgeber aus.
 
 ### 5.8 Seilgeschwindigkeit
