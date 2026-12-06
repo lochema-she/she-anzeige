@@ -1,128 +1,86 @@
-import { Page } from "@/components/Page";
-import { ControlCard } from "@/control/ControlCard";
-import { TouchButton } from "@/components/touch/TouchButton";
 import React, { useEffect, useState } from "react";
+import { Link, useNavigate } from "@tanstack/react-router";
+import { chairlift1SerialRoute } from "@/routes/routes";
 import { useChairlift } from "./useChairlift";
 import { ChairliftSettings } from "./chairliftNamespace";
+import { LockIcon } from "./ChairliftControlPage";
+import {
+  SettingsForm,
+  fromForm,
+  pulsesHint,
+  pulsesPerSecondHint,
+  toForm,
+} from "./chairliftSettingsForm";
+import "./chairlift.css";
 
 /**
- * Einstellungen (SPEC Abschnitt 6): zuerst Passwort, dann Seillängen,
- * Verweildauer Bergstation, Ausgänge und Testmodus. Eingabe in Metern bzw.
+ * Einstellungen (SPEC Abschnitt 6) im Stil des Mockups: zuerst Passwort,
+ * dann Seillänge, Bergstation, Ausgänge und Testmodus. Eingabe in Metern bzw.
  * Sekunden, der Server speichert Impulse bzw. Millisekunden.
  */
-
-type Form = {
-  up_m: string;
-  down_m: string;
-  dwell_m: string;
-  out1_lead_m: string;
-  out1_pulse_s: string;
-  out2_lead_m: string;
-  out2_pulse_s: string;
-  speed_mps: string;
-  test_mode: boolean;
-};
-
-const fmt = (value: number, digits: number) =>
-  value.toFixed(digits).replace(".", ",");
-
-function toForm(s: ChairliftSettings, ppm: number, testMode: boolean): Form {
-  return {
-    up_m: fmt(s.valley_to_mountain_pulses / ppm, 1),
-    down_m: fmt(s.mountain_to_valley_pulses / ppm, 1),
-    dwell_m: fmt(s.mountain_station_pulses / ppm, 1),
-    out1_lead_m: fmt(s.output_mountain.lead_pulses / ppm, 1),
-    out1_pulse_s: fmt(s.output_mountain.pulse_ms / 1000, 1),
-    out2_lead_m: fmt(s.output_valley.lead_pulses / ppm, 1),
-    out2_pulse_s: fmt(s.output_valley.pulse_ms / 1000, 1),
-    speed_mps: fmt(s.virtual_encoder_speed_mps, 1),
-    test_mode: testMode,
-  };
-}
-
-const parse = (text: string) => parseFloat(text.replace(",", ".").trim());
-
-/** Meter in Impulse, `null` wenn keine Zahl */
-const pulses = (text: string, ppm: number) => {
-  const m = parse(text);
-  return isNaN(m) || m < 0 ? null : Math.round(m * ppm);
-};
-
-function fromForm(f: Form, ppm: number): ChairliftSettings | string {
-  const values = {
-    up: pulses(f.up_m, ppm),
-    down: pulses(f.down_m, ppm),
-    dwell: pulses(f.dwell_m, ppm),
-    lead1: pulses(f.out1_lead_m, ppm),
-    lead2: pulses(f.out2_lead_m, ppm),
-  };
-  const pulse1 = parse(f.out1_pulse_s);
-  const pulse2 = parse(f.out2_pulse_s);
-  const speed = parse(f.speed_mps);
-  if (Object.values(values).some((v) => v === null)) {
-    return "Bitte bei allen Metern eine Zahl eingeben.";
-  }
-  if ([pulse1, pulse2, speed].some((v) => isNaN(v) || v < 0)) {
-    return "Bitte bei Impulslänge und Geschwindigkeit eine Zahl eingeben.";
-  }
-  return {
-    valley_to_mountain_pulses: values.up!,
-    mountain_to_valley_pulses: values.down!,
-    mountain_station_pulses: values.dwell!,
-    output_mountain: {
-      lead_pulses: values.lead1!,
-      pulse_ms: Math.round(pulse1 * 1000),
-    },
-    output_valley: {
-      lead_pulses: values.lead2!,
-      pulse_ms: Math.round(pulse2 * 1000),
-    },
-    virtual_encoder_speed_mps: speed,
-  };
-}
-
 export function ChairliftSettingsPage() {
   const { state, isMutating, unlock, lock, saveSettings, setTestMode } =
     useChairlift();
+  const { serial } = chairlift1SerialRoute.useParams();
+  const navigate = useNavigate();
+  const mainPath = "/_sidebar/machines/chairlift1/$serial/control" as const;
+  const back = () => navigate({ to: mainPath, params: { serial } });
 
   // Beim Verlassen der Seite wieder sperren.
   useEffect(() => () => void lock(), []);
 
-  if (!state) {
-    return (
-      <Page>
-        <div className="text-muted-foreground italic">Warte auf Daten...</div>
-      </Page>
-    );
-  }
+  return (
+    <div className="cl-screen" style={{ gap: 24 }}>
+      <div className="cl-header">
+        <div>
+          <div className="cl-eyebrow">
+            Stellungsanzeiger · Sesselbahn Horneggli
+          </div>
+          <h1 className="cl-h1">Einstellungen</h1>
+        </div>
+        <Link className="cl-btn cl-big" to={mainPath} params={{ serial }}>
+          <svg
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M15 18l-6-6 6-6" />
+          </svg>
+          Zurück zur Anzeige
+        </Link>
+      </div>
 
-  if (!state.settings_unlocked) {
-    return (
-      <Page>
+      {!state ? (
+        <div className="cl-muted" style={{ fontStyle: "italic" }}>
+          Warte auf Daten…
+        </div>
+      ) : !state.settings_unlocked ? (
         <PasswordCard
           wrong={state.wrong_password}
           busy={isMutating}
           onUnlock={unlock}
         />
-      </Page>
-    );
-  }
-
-  return (
-    <Page>
-      <SettingsForm
-        key="unlocked"
-        settings={state.settings}
-        ppm={state.pulses_per_meter}
-        testMode={state.test_mode}
-        serverError={state.settings_error}
-        busy={isMutating}
-        onSave={async (settings, testMode) => {
-          await saveSettings(settings);
-          if (testMode !== state.test_mode) await setTestMode(testMode);
-        }}
-      />
-    </Page>
+      ) : (
+        <SettingsFormView
+          settings={state.settings}
+          ppm={state.pulses_per_meter}
+          testMode={state.test_mode}
+          serverError={state.settings_error}
+          busy={isMutating}
+          onCancel={back}
+          onSave={async (settings, testMode) => {
+            await saveSettings(settings);
+            if (testMode !== state.test_mode) await setTestMode(testMode);
+          }}
+        />
+      )}
+    </div>
   );
 }
 
@@ -143,41 +101,52 @@ function PasswordCard({
     setPassword("");
   };
   return (
-    <ControlCard title="Passwort erforderlich">
-      <div className="flex max-w-sm flex-col gap-3">
-        <p>Die Anlagewerte sind geschützt. Bitte Passwort eingeben.</p>
+    <div className="cl-card cl-lock-card">
+      <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+        <span style={{ color: "#F59E0B", display: "flex" }}>
+          <LockIcon />
+        </span>
+        <h2 className="cl-h2">Passwort erforderlich</h2>
+      </div>
+      <p style={{ margin: 0 }}>
+        Die Anlagewerte sind geschützt. Bitte Passwort eingeben.
+      </p>
+      <div className="cl-field-row">
+        <label htmlFor="cl-pw">Passwort</label>
         <input
+          id="cl-pw"
           type="password"
           autoComplete="off"
-          className="rounded border px-3 py-2 text-lg"
+          className="cl-field"
+          style={{ maxWidth: "none", textAlign: "left" }}
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && submit()}
           autoFocus
         />
-        {tried && wrong && (
-          <span className="text-red-600">Falsches Passwort.</span>
-        )}
-        <TouchButton
-          variant="default"
-          icon="lu:LockOpen"
-          className="h-12"
+      </div>
+      {tried && wrong && <span className="cl-error">Falsches Passwort.</span>}
+      <div style={{ display: "flex", justifyContent: "flex-end" }}>
+        <button
+          type="button"
+          className="cl-btn cl-primary"
           onClick={submit}
           disabled={busy}
         >
           Entsperren
-        </TouchButton>
+        </button>
       </div>
-    </ControlCard>
+    </div>
   );
 }
 
-function SettingsForm({
+function SettingsFormView({
   settings,
   ppm,
   testMode,
   serverError,
   busy,
+  onCancel,
   onSave,
 }: {
   settings: ChairliftSettings;
@@ -185,13 +154,18 @@ function SettingsForm({
   testMode: boolean;
   serverError: string | null;
   busy: boolean;
+  onCancel: () => void;
   onSave: (settings: ChairliftSettings, testMode: boolean) => Promise<void>;
 }) {
-  const [form, setForm] = useState<Form>(() => toForm(settings, ppm, testMode));
+  const [form, setForm] = useState<SettingsForm>(() =>
+    toForm(settings, ppm, testMode),
+  );
   const [message, setMessage] = useState<string | null>(null);
   const [localError, setLocalError] = useState<string | null>(null);
-  const set = (key: keyof Form) => (value: string | boolean) =>
+  const set = (key: keyof SettingsForm) => (value: string | boolean) => {
+    setMessage(null);
     setForm((f) => ({ ...f, [key]: value }));
+  };
 
   const save = async () => {
     setMessage(null);
@@ -205,142 +179,166 @@ function SettingsForm({
     setMessage("Gespeichert.");
   };
 
-  const cancel = () => {
-    setForm(toForm(settings, ppm, testMode));
-    setLocalError(null);
-    setMessage(null);
-  };
-
-  const speed = parse(form.speed_mps);
   const error = localError ?? serverError;
 
   return (
-    <>
-      <div className="flex flex-wrap gap-6">
-        <ControlCard title="Seillänge">
-          <div className="flex flex-col gap-3">
-            <MeterField
-              label="Tal → Berg (Bergfahrt)"
-              value={form.up_m}
-              onChange={set("up_m")}
-              ppm={ppm}
-            />
-            <MeterField
-              label="Berg → Tal (Talfahrt)"
-              value={form.down_m}
-              onChange={set("down_m")}
-              ppm={ppm}
-            />
+    <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
+      <div className="cl-grid2">
+        <div className="cl-card">
+          <div>
+            <h2 className="cl-h2">Seillänge</h2>
+            <p>Strecke pro Seite, von Stationsausfahrt bis Stationseinfahrt.</p>
           </div>
-        </ControlCard>
+          <MeterField
+            id="cl-up"
+            label="Tal → Berg (Bergfahrt)"
+            value={form.up_m}
+            onChange={set("up_m")}
+            ppm={ppm}
+          />
+          <MeterField
+            id="cl-down"
+            label="Berg → Tal (Talfahrt)"
+            value={form.down_m}
+            onChange={set("down_m")}
+            ppm={ppm}
+          />
+        </div>
 
-        <ControlCard title="Bergstation">
-          <div className="flex flex-col gap-3">
-            <MeterField
-              label="Verweildauer (Seilmeter)"
-              value={form.dwell_m}
-              onChange={set("dwell_m")}
-              ppm={ppm}
-            />
-            <span className="text-muted-foreground max-w-xs text-sm">
-              Die Talstation hat keine Verweildauer, sie läuft über die
-              Näherungsschalter Ein- und Ausfahrt.
-            </span>
+        <div className="cl-card">
+          <div>
+            <h2 className="cl-h2">Bergstation</h2>
+            <p>
+              Seilmeter, in denen ein Sessel in der Bergstation unsichtbar ist.
+              Die Talstation läuft über die Sensoren (DI4, DI2) und hat keine
+              Verweildauer.
+            </p>
           </div>
-        </ControlCard>
+          <MeterField
+            id="cl-dwell"
+            label="Verweildauer"
+            value={form.dwell_m}
+            onChange={set("dwell_m")}
+            ppm={ppm}
+          />
+        </div>
 
-        <ControlCard title="Ausgänge">
-          <div className="flex flex-col gap-3">
-            <span className="font-semibold">Ausgang 1 (Bergstation)</span>
-            <MeterField
-              label="Vorlauf vor der Einfahrt"
-              value={form.out1_lead_m}
-              onChange={set("out1_lead_m")}
-              ppm={ppm}
-            />
-            <Field
-              label="Impulslänge"
-              unit="s"
-              value={form.out1_pulse_s}
-              onChange={set("out1_pulse_s")}
-            />
-            <span className="mt-2 font-semibold">Ausgang 2 (Talstation)</span>
-            <MeterField
-              label="Vorlauf vor der Einfahrt"
-              value={form.out2_lead_m}
-              onChange={set("out2_lead_m")}
-              ppm={ppm}
-            />
-            <Field
-              label="Impulslänge"
-              unit="s"
-              value={form.out2_pulse_s}
-              onChange={set("out2_pulse_s")}
-            />
+        <div className="cl-card">
+          <div>
+            <h2 className="cl-h2">Ausgänge</h2>
+            <p>
+              Ein markierter Sessel löst den Ausgang so viele Meter vor der
+              Einfahrt aus.
+            </p>
           </div>
-        </ControlCard>
+          <MeterField
+            id="cl-o1-lead"
+            label="Ausgang 1 (Bergstation): Vorlauf"
+            value={form.out1_lead_m}
+            onChange={set("out1_lead_m")}
+            ppm={ppm}
+          />
+          <Field
+            id="cl-o1-len"
+            label="Ausgang 1: Impulslänge"
+            unit="s"
+            value={form.out1_pulse_s}
+            onChange={set("out1_pulse_s")}
+          />
+          <MeterField
+            id="cl-o2-lead"
+            label="Ausgang 2 (Talstation): Vorlauf"
+            value={form.out2_lead_m}
+            onChange={set("out2_lead_m")}
+            ppm={ppm}
+          />
+          <Field
+            id="cl-o2-len"
+            label="Ausgang 2: Impulslänge"
+            unit="s"
+            value={form.out2_pulse_s}
+            onChange={set("out2_pulse_s")}
+          />
+        </div>
 
-        <ControlCard title="Testmodus">
-          <div className="flex max-w-sm flex-col gap-3">
-            <span className="text-muted-foreground text-sm">
-              Zeigt in der Anzeige die Testknöpfe und einen Hinweis bei jedem
-              Ausgangsimpuls. Nach einem Neustart wieder aus.
-            </span>
-            <label className="flex items-center gap-2 text-lg">
-              <input
-                type="checkbox"
-                className="size-5"
-                checked={form.test_mode}
-                onChange={(e) => set("test_mode")(e.target.checked)}
-              />
-              Testmodus einschalten
-            </label>
-            <Field
-              label="Virtueller Impulsgeber: Geschwindigkeit"
-              unit="m/s"
-              value={form.speed_mps}
-              onChange={set("speed_mps")}
-              hint={isNaN(speed) ? "–" : `${Math.round(speed * ppm)} Impulse/s`}
-            />
+        <div className="cl-card">
+          <div>
+            <h2 className="cl-h2">Testmodus</h2>
+            <p>
+              Zeigt in der Anzeige die Testknöpfe „Impulsgeber“, „Abfahrt
+              auslösen“ und „Markiertaste“, die Diagnose der Ein- und Ausgänge
+              sowie einen Hinweis bei jedem Ausgangsimpuls. Im Normalbetrieb
+              ausgeschaltet; nach einem Neustart wieder aus.
+            </p>
           </div>
-        </ControlCard>
+          <label className="cl-check">
+            <input
+              type="checkbox"
+              checked={form.test_mode}
+              onChange={(e) => set("test_mode")(e.target.checked)}
+            />
+            Testmodus einschalten
+          </label>
+          <Field
+            id="cl-virt"
+            label="Virtueller Impulsgeber: Geschwindigkeit"
+            unit="m/s"
+            value={form.speed_mps}
+            onChange={set("speed_mps")}
+            hint={pulsesPerSecondHint(form.speed_mps, ppm)}
+          />
+        </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-4">
-        <TouchButton
-          variant="outline"
-          className="h-12 w-40"
-          onClick={cancel}
-          disabled={busy}
+      <div className="cl-footer">
+        <span className="cl-muted" style={{ fontSize: 13 }}>
+          Umrechnung: {ppm} Impulse pro Meter. Intern werden die Werte in
+          Impulsen gespeichert.
+        </span>
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: 10,
+            flexWrap: "wrap",
+          }}
         >
-          Abbrechen
-        </TouchButton>
-        <TouchButton
-          variant="default"
-          icon="lu:Save"
-          className="h-12 w-40"
-          onClick={save}
-          disabled={busy}
-        >
-          Speichern
-        </TouchButton>
-        {error ? (
-          <span className="text-lg text-red-600">{error}</span>
-        ) : (
-          message && <span className="text-lg text-green-700">{message}</span>
-        )}
+          {error ? (
+            <span className="cl-error">{error}</span>
+          ) : (
+            message && <span className="cl-ok">{message}</span>
+          )}
+          <button
+            type="button"
+            className="cl-btn"
+            onClick={onCancel}
+            disabled={busy}
+          >
+            Abbrechen
+          </button>
+          <button
+            type="button"
+            className="cl-btn cl-primary"
+            onClick={save}
+            disabled={busy}
+          >
+            Speichern
+          </button>
+        </div>
       </div>
-    </>
+    </div>
   );
 }
 
 function Field({
+  id,
   label,
   unit,
   value,
   onChange,
   hint,
 }: {
+  id: string;
   label: string;
   unit: string;
   value: string;
@@ -348,40 +346,44 @@ function Field({
   hint?: string;
 }) {
   return (
-    <label className="flex flex-wrap items-center gap-2">
-      <span className="w-56">{label}</span>
-      <input
-        className="w-28 rounded border px-2 py-1 text-right font-mono"
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-      />
-      <span className="w-8">{unit}</span>
-      {hint && (
-        <span className="text-muted-foreground font-mono text-sm">{hint}</span>
-      )}
-    </label>
+    <div className="cl-field-row">
+      <label htmlFor={id}>{label}</label>
+      <div className="cl-field-line">
+        <input
+          id={id}
+          className="cl-field"
+          inputMode="decimal"
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+        />
+        <span>{unit}</span>
+        {hint && <span className="cl-pulses">{hint}</span>}
+      </div>
+    </div>
   );
 }
 
 function MeterField({
+  id,
   label,
   value,
   onChange,
   ppm,
 }: {
+  id: string;
   label: string;
   value: string;
   onChange: (value: string) => void;
   ppm: number;
 }) {
-  const p = pulses(value, ppm);
   return (
     <Field
+      id={id}
       label={label}
       unit="m"
       value={value}
       onChange={onChange}
-      hint={p === null ? "–" : `${p} Impulse`}
+      hint={pulsesHint(value, ppm)}
     />
   );
 }

@@ -11,7 +11,7 @@ export function ChairliftPage() {
         {
           link: "control",
           activeLink: "control",
-          title: "Overview",
+          title: "Anzeige",
           icon: "lu:CableCar",
         },
         {
