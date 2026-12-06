@@ -28,13 +28,13 @@ Bedienung **nur per Maus**, kein Touch. Querformat, Layout passt sich der Bildsc
 | DI2 | WAGO 750-430, Klemme 2 | Induktiver Näherungsschalter Talstation **Ausfahrt**, HI wenn ein Sessel ausfährt |
 | DI3 | WAGO 750-430, Klemme 3 | Markiertaste, HI bei Druck |
 | DI4 | WAGO 750-430, Klemme 4 | Induktiver Näherungsschalter Talstation **Einfahrt**, HI wenn ein Sessel einfährt |
-| DO1 | WAGO 750-501 | Impuls, wenn ein markierter Sessel in die **Bergstation** einfährt (Länge einstellbar) |
-| DO2 | WAGO 750-501 | Impuls, wenn ein markierter Sessel in die **Talstation** einfährt (Länge einstellbar) |
+| DO1 | WAGO 750-501, Klemme 1 | Impuls, wenn ein markierter Sessel in die **Bergstation** einfährt (Vorlauf und Länge einstellbar) |
+| DO2 | WAGO 750-501, Klemme 2 | Impuls, wenn ein markierter Sessel in die **Talstation** einfährt (Vorlauf und Länge einstellbar) |
 
 Die DI-Nummern sind die Klemmen 1 bis 4 der 750-430 (KL1 = DI1 … KL4 = DI4), die Klemmen 5 bis 8 sind frei.
 Im Programm ist der Index im Prozessabbild nicht gleich der Klemmennummer, siehe `act.rs`.
 
-DI2, DI3 und DI4 sind seit Schritt 1 (Server-Logik) angebunden, DO1 und DO2 folgen in Schritt 2.
+DI2, DI3 und DI4 sind seit Schritt 1 (Server-Logik) angebunden, DO1 und DO2 seit Schritt 2.
 
 ## 3. Layout (Hauptanzeige)
 
@@ -115,7 +115,7 @@ danach                             → in Talstation (unsichtbar) bis zur Ausfah
 - **Abweichung:** Liegt dieser Sessel weiter als eine Toleranz von der Einfahrt entfernt, oder ist rechnerisch gar kein
   Sessel in der Nähe, wird trotzdem korrigiert und in der Talstation der **Warnhinweis** „Abweichung Sesselposition: Korrigiert“ angezeigt. Er bleibt stehen, bis die nächste
   Einfahrt wieder innerhalb der Toleranz liegt.
-- Toleranz: Vorschlag 20 m (580 Impulse), als Konstante im Server. *Wert noch bestätigen.*
+- Toleranz: 20 m (580 Impulse), als Konstante im Server (`DEVIATION_TOLERANCE_METERS`). Am 06.12. für den Start bestätigt.
 
 ### 5.4 Markieren per Taste (DI3)
 - Druck auf die Markiertaste setzt „ausstehend“. Der **nächste Sessel, der aus der Talstation ausfährt**, wird markiert.
@@ -166,7 +166,10 @@ danach                             → in Talstation (unsichtbar) bis zur Ausfah
     Dazu „Virtueller Impulsgeber: Geschwindigkeit“ in m/s (Vorgabe 5,0), daneben live die Impulse pro Sekunde.
 - Neben jedem Meter-Feld steht live der Wert in Impulsen (`Meter × 29`). Intern werden **Impulse** gespeichert.
 - Buttons „Abbrechen“ und „Speichern“, Link „Zurück zur Anzeige“.
-- **Passwort:** wird einmal im Programm festgelegt (Konstante im Rust-Server) und darf im Klartext stehen.
+- **Passwort:** `3778`, fest im Rust-Server (`SETTINGS_PASSWORD` in `settings.rs`), Klartext erlaubt. Geprüft wird im Server;
+  nach dem Entsperren bleiben die Einstellungen 15 Minuten frei bzw. bis die Seite verlassen wird.
+- **Speicherort:** `chairlift-settings.json` im Zustandsordner des Dienstes (`$STATE_DIRECTORY`, unter NixOS `/var/lib/qitech`).
+  Fehlt die Datei, gelten die Vorgabewerte. Der Testmodus wird nicht gespeichert.
   Vorschlag: im Server prüfen, damit es nicht im Frontend-Code steht. Keine Oberfläche zum Ändern.
 
 ## 7. Aufteilung Server / Oberfläche (Vorschlag)
@@ -222,7 +225,6 @@ Feldnamen und Transport an die bestehende Chairlift-API anpassen.
 
 ## 9. Offene Punkte
 
-- Toleranz für die Abweichung an DI4 (Vorschlag 20 m)
 - Verweildauer Bergstation (Seilmeter)
 - Verbraucher an DO1 und DO2
 - Stützen-Positionen (für die Kann-Anforderung)

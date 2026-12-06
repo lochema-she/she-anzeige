@@ -14,6 +14,7 @@ use crate::{MachineApi, MachineMessage, MachineValues};
 use super::{
     ChairliftMachine,
     chair::{ChairSection, ChairState},
+    settings::{ChairliftSettings, SETTINGS_PASSWORD},
 };
 
 #[derive(Serialize, Debug, Clone)]
@@ -54,6 +55,25 @@ pub struct InputsEvent {
     pub raw: [bool; 8],
 }
 
+/// Pegel der Ausgänge DO1 (Bergstation) und DO2 (Talstation).
+#[derive(Serialize, Debug, Clone)]
+pub struct OutputsEvent {
+    pub do1: bool,
+    pub do2: bool,
+}
+
+/// Letzter Ausgangsimpuls, für den Hinweis im Testmodus (SPEC 5.6).
+#[derive(Serialize, Debug, Clone, PartialEq)]
+pub struct OutputEvent {
+    /// Fortlaufende Nummer, damit die Oberfläche neue Impulse erkennt.
+    pub seq: u64,
+    /// 1 = Bergstation, 2 = Talstation.
+    pub output: u8,
+    pub pulse_s: f64,
+    /// Vorlauf in Metern, `None` beim Testknopf „Ausgang testen“.
+    pub lead_meters: Option<f64>,
+}
+
 #[derive(Serialize, Debug, Clone)]
 pub struct StateEvent {
     pub rope_position_pulses: u64,
@@ -70,6 +90,17 @@ pub struct StateEvent {
     pub speed_mps: f64,
     pub mark_pending: bool,
     pub deviation_warning: Option<DeviationWarningEvent>,
+    pub test_mode: bool,
+    /// Aktuelle Einstellungen in Impulsen bzw. Millisekunden.
+    pub settings: ChairliftSettings,
+    /// Einstellungen per Passwort freigeschaltet.
+    pub settings_unlocked: bool,
+    /// Letzter Entsperrversuch hatte ein falsches Passwort.
+    pub wrong_password: bool,
+    /// Fehlermeldung vom letzten Speichern, `None` wenn alles gut ging.
+    pub settings_error: Option<String>,
+    pub outputs: OutputsEvent,
+    pub last_output_event: Option<OutputEvent>,
     pub virtual_encoder: VirtualEncoderEvent,
     pub inputs: InputsEvent,
     pub chairs: Vec<ChairEvent>,
@@ -114,16 +145,24 @@ impl NamespaceCacheingLogic<ChairliftMachineEvents> for ChairliftMachineNamespac
 
 #[derive(Deserialize, Serialize, Debug, PartialEq)]
 pub enum Mutation {
-    /// Testknopf „Abfahrt auslösen“: wirkt wie eine Flanke an DI2.
+    /// Testknopf „Abfahrt auslösen“: wirkt wie eine Flanke an DI2. Nur im Testmodus.
     Departure,
-    /// Testknopf „Markiertaste“: wirkt wie eine Flanke an DI3.
+    /// Testknopf „Markiertaste“: wirkt wie eine Flanke an DI3. Nur im Testmodus.
     MarkKey,
     /// Markierung eines Sessels per Mausklick setzen oder entfernen.
     SetMarked { id: u16, marked: bool },
-    /// Virtuellen Impulsgeber ein- oder ausschalten.
+    /// Virtuellen Impulsgeber ein- oder ausschalten. Nur im Testmodus.
     SetVirtualEncoder { enabled: bool },
-    /// Geschwindigkeit des virtuellen Impulsgebers in m/s (0 bis 5).
-    SetVirtualEncoderSpeed { speed_mps: f64 },
+    /// Testknopf: Ausgang 1 oder 2 einmal pulsen. Nur im Testmodus.
+    TestOutput { output: u8 },
+    /// Einstellungen mit dem Passwort freischalten.
+    Unlock { password: String },
+    /// Einstellungen wieder sperren (beim Verlassen der Seite).
+    Lock,
+    /// Einstellungen speichern (Werte in Impulsen). Nur wenn freigeschaltet.
+    SaveSettings { settings: ChairliftSettings },
+    /// Testmodus ein- oder ausschalten. Nur wenn freigeschaltet.
+    SetTestMode { enabled: bool },
 }
 
 impl MachineApi for ChairliftMachine {
@@ -155,21 +194,71 @@ impl MachineApi for ChairliftMachine {
 
     fn api_mutate(&mut self, value: Value) -> Result<(), anyhow::Error> {
         let mutation: Mutation = serde_json::from_value(value)?;
-        match mutation {
-            Mutation::Departure => {
-                self.departure();
-            }
-            Mutation::MarkKey => self.press_mark_key(),
+        let now = std::time::Instant::now();
+        let unlocked = self.settings_lock.is_unlocked(now);
+        let test_mode = self.test_mode;
+        let result = match mutation {
             Mutation::SetMarked { id, marked } => {
                 self.tracker.set_marked(id, marked);
+                Ok(())
             }
-            Mutation::SetVirtualEncoder { enabled } => self.virtual_encoder.set_enabled(enabled),
-            Mutation::SetVirtualEncoderSpeed { speed_mps } => {
-                self.virtual_encoder.set_speed_mps(speed_mps);
+            Mutation::Departure
+            | Mutation::MarkKey
+            | Mutation::SetVirtualEncoder { .. }
+            | Mutation::TestOutput { .. }
+                if !test_mode =>
+            {
+                Err(anyhow::anyhow!(
+                    "Chairlift: Testfunktion ohne Testmodus abgelehnt"
+                ))
             }
+            Mutation::Departure => {
+                self.departure();
+                Ok(())
+            }
+            Mutation::MarkKey => {
+                self.press_mark_key();
+                Ok(())
+            }
+            Mutation::SetVirtualEncoder { enabled } => {
+                self.virtual_encoder.set_enabled(enabled);
+                Ok(())
+            }
+            Mutation::TestOutput { output } => {
+                self.test_output(output, now);
+                Ok(())
+            }
+            Mutation::Unlock { password } => {
+                if self.settings_lock.unlock(&password, SETTINGS_PASSWORD, now) {
+                    self.settings_error = None;
+                    Ok(())
+                } else {
+                    Err(anyhow::anyhow!("Chairlift: falsches Passwort"))
+                }
+            }
+            Mutation::Lock => {
+                self.settings_lock.lock();
+                self.settings_error = None;
+                Ok(())
+            }
+            Mutation::SaveSettings { .. } | Mutation::SetTestMode { .. } if !unlocked => Err(
+                anyhow::anyhow!("Chairlift: Einstellungen sind nicht freigeschaltet"),
+            ),
+            Mutation::SaveSettings { settings } => {
+                let result = self.save_settings(settings);
+                self.settings_error = result.clone().err();
+                result.map_err(|e| anyhow::anyhow!(e))
+            }
+            Mutation::SetTestMode { enabled } => {
+                self.set_test_mode(enabled);
+                Ok(())
+            }
+        };
+        if let Err(e) = &result {
+            tracing::warn!("{e}");
         }
         self.emit_state();
-        Ok(())
+        result
     }
 
     fn api_event_namespace(&mut self) -> Option<Namespace> {
@@ -206,11 +295,26 @@ mod tests {
             Mutation::SetVirtualEncoder { enabled: true }
         );
         assert_eq!(
+            serde_json::from_value::<Mutation>(json!({"TestOutput": {"output": 2}})).unwrap(),
+            Mutation::TestOutput { output: 2 }
+        );
+        assert_eq!(
+            serde_json::from_value::<Mutation>(json!({"Unlock": {"password": "3778"}})).unwrap(),
+            Mutation::Unlock {
+                password: "3778".into()
+            }
+        );
+        assert_eq!(
+            serde_json::from_value::<Mutation>(json!({"SetTestMode": {"enabled": true}})).unwrap(),
+            Mutation::SetTestMode { enabled: true }
+        );
+        let settings = ChairliftSettings::default();
+        assert_eq!(
             serde_json::from_value::<Mutation>(
-                json!({"SetVirtualEncoderSpeed": {"speed_mps": 2.5}})
+                json!({"SaveSettings": {"settings": serde_json::to_value(settings).unwrap()}})
             )
             .unwrap(),
-            Mutation::SetVirtualEncoderSpeed { speed_mps: 2.5 }
+            Mutation::SaveSettings { settings }
         );
     }
 }

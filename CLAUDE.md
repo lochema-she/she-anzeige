@@ -32,7 +32,7 @@ Bei Arbeiten an der Chairlift-Oberfläche oder -Logik zuerst `docs/chairlift-ui/
 - Abweichung bei DI4: korrigieren und in der Talstation „Abweichung Sesselposition: Korrigiert“ anzeigen.
 - Testknöpfe und Ausgangshinweise nur im **Testmodus**, der in den Einstellungen (hinter Passwort) eingeschaltet wird.
   Dazu gehört ein ein- und ausschaltbarer **virtueller Impulsgeber** (ersetzt DI1, simuliert DI2/DI4 nicht).
-- Das Einstellungs-Passwort ist fest im Programm hinterlegt (Klartext erlaubt), siehe SPEC Abschnitt 6.
+- Das Einstellungs-Passwort ist `3778`, fest im Programm hinterlegt (Klartext erlaubt), siehe SPEC Abschnitt 6.
 - Einstellungen werden in Metern eingegeben und intern in Impulsen gespeichert.
 - Bedienung nur per Maus, Querformat, das Layout passt sich der Bildschirmgrösse an.
 
@@ -44,8 +44,8 @@ Bei Arbeiten an der Chairlift-Oberfläche oder -Logik zuerst `docs/chairlift-ui/
 | DI2 | 750-430, Klemme 2 | Näherungsschalter Talstation Ausfahrt: Sessel fährt aus, Position auf 0 |
 | DI3 | 750-430, Klemme 3 | Markiertaste: nächsten aus der Talstation ausfahrenden Sessel markieren |
 | DI4 | 750-430, Klemme 4 | Näherungsschalter Talstation Einfahrt: Sessel fährt ein, wird ausgeblendet |
-| DO1 | 750-501 | Impuls, wenn ein markierter Sessel die Bergstation erreicht (Vorlauf und Länge einstellbar) |
-| DO2 | 750-501 | Impuls, wenn ein markierter Sessel die Talstation erreicht (Vorlauf und Länge einstellbar) |
+| DO1 | 750-501, Klemme 1 | Impuls, wenn ein markierter Sessel die Bergstation erreicht (Vorlauf und Länge einstellbar) |
+| DO2 | 750-501, Klemme 2 | Impuls, wenn ein markierter Sessel die Talstation erreicht (Vorlauf und Länge einstellbar) |
 
 Die DI-Nummern sind die Klemmen 1 bis 4 der 750-430 (KL1 = DI1 … KL4 = DI4), die Klemmen 5 bis 8 sind frei.
 Im Programm ist der Index im Prozessabbild nicht gleich der Klemmennummer, siehe `act.rs`.

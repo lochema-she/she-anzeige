@@ -7,7 +7,8 @@ use crate::{MachineHardware, MachineNew};
 use super::ChairliftMachine;
 use super::api::ChairliftMachineNamespace;
 use super::config::ChairliftConfig;
-use super::signals::{DebouncedInput, SpeedEstimator, VirtualEncoder};
+use super::settings::ChairliftSettings;
+use super::signals::{DebouncedInput, PulseOutput, SettingsLock, SpeedEstimator, VirtualEncoder};
 use super::tracker::ChairTracker;
 
 #[cfg_attr(not(test), allow(dead_code))]
@@ -40,7 +41,8 @@ impl MachineNew for ChairliftMachine {
 
         let (sender, receiver) = tokio::sync::mpsc::channel(16);
 
-        let config = ChairliftConfig::default();
+        let settings_path = ChairliftSettings::default_path();
+        let settings = ChairliftSettings::load(&settings_path);
 
         let mut machine = Self {
             machine_identification_unique: hw.identification,
@@ -56,8 +58,18 @@ impl MachineNew for ChairliftMachine {
             speed: SpeedEstimator::new(),
             namespace: ChairliftMachineNamespace { namespace: None },
             last_state_emit: std::time::Instant::now(),
-            tracker: ChairTracker::new(config),
+            tracker: ChairTracker::new(settings.to_config()),
+            settings,
+            settings_path,
+            settings_error: None,
+            settings_lock: SettingsLock::default(),
+            test_mode: false,
+            outputs: [PulseOutput::new(), PulseOutput::new()],
+            output_levels: [false; 2],
+            pending_triggers: Vec::new(),
+            last_output_event: None,
         };
+        machine.apply_settings(settings);
 
         machine.emit_state();
 

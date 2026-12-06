@@ -1,14 +1,15 @@
 import { Page } from "@/components/Page";
 import { ControlCard } from "@/control/ControlCard";
 import { TouchButton } from "@/components/touch/TouchButton";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useChairlift } from "./useChairlift";
 import { ChairliftLoop } from "./ChairliftLoop";
 
 /**
- * Übergangsseite für Schritt 1 (Server-Logik): zeigt den Zustand des Servers
- * und bietet die Testknöpfe. Die neue Oberfläche nach dem Mockup kommt in
- * Schritt 3, Testmodus und Passwort in Schritt 2.
+ * Übergangsseite für Schritt 1 und 2: zeigt den Zustand des Servers. Die
+ * Testknöpfe und der Ausgangshinweis erscheinen nur im Testmodus, der in den
+ * Einstellungen eingeschaltet wird. Die neue Oberfläche nach dem Mockup kommt
+ * in Schritt 3.
  */
 export function ChairliftControlPage() {
   const {
@@ -18,8 +19,9 @@ export function ChairliftControlPage() {
     departure,
     pressMarkKey,
     setVirtualEncoder,
-    setVirtualEncoderSpeed,
+    testOutput,
   } = useChairlift();
+  const testMode = state?.test_mode ?? false;
 
   const chairs = state?.chairs ?? [];
   const visibleCount = chairs.filter(
@@ -29,19 +31,47 @@ export function ChairliftControlPage() {
     chairs.filter((c) => c.section === section).length;
   const markedCount = chairs.filter((c) => c.marked).length;
 
-  const [speedInput, setSpeedInput] = useState("5.0");
-  const serverSpeed = state?.virtual_encoder.speed_mps;
+  // Hinweis bei Ausgangsimpuls, nur im Testmodus, ca. 2,5 s (SPEC 5.6).
+  const outputEvent = state?.last_output_event ?? null;
+  const outputSeq = outputEvent?.seq ?? null;
+  const [hint, setHint] = useState<{ seq: number; text: string } | null>(null);
+  const lastSeq = useRef<number | null | undefined>(undefined);
   useEffect(() => {
-    if (serverSpeed !== undefined) setSpeedInput(serverSpeed.toFixed(1));
-  }, [serverSpeed]);
-
-  const applySpeed = () => {
-    const value = parseFloat(speedInput.replace(",", "."));
-    if (!isNaN(value)) setVirtualEncoderSpeed(value);
-  };
+    const first = lastSeq.current === undefined;
+    if (lastSeq.current === outputSeq) return;
+    lastSeq.current = outputSeq;
+    // Beim Öffnen der Seite keinen alten Impuls anzeigen.
+    if (first || !outputEvent || !testMode) return;
+    const station = outputEvent.output === 1 ? "Bergstation" : "Talstation";
+    const pulse = outputEvent.pulse_s.toFixed(1).replace(".", ",");
+    setHint({
+      seq: outputEvent.seq,
+      text:
+        outputEvent.lead_meters === null
+          ? `Ausgang ${outputEvent.output}: Impuls ${pulse} s · Test`
+          : `Ausgang ${outputEvent.output}: Impuls ${pulse} s · markierter Sessel ${Math.round(outputEvent.lead_meters)} m vor der ${station}`,
+    });
+  }, [outputSeq, outputEvent, testMode]);
+  useEffect(() => {
+    if (!hint) return;
+    const timer = setTimeout(() => setHint(null), 2500);
+    return () => clearTimeout(timer);
+  }, [hint]);
 
   return (
     <Page>
+      {testMode && (
+        <div className="flex flex-wrap items-center gap-4">
+          <span className="rounded-md bg-orange-500 px-3 py-1 text-lg font-bold text-white">
+            Testmodus
+          </span>
+          {hint && (
+            <span className="rounded-md border border-orange-500 bg-orange-500/10 px-3 py-1 text-lg text-orange-600">
+              {hint.text}
+            </span>
+          )}
+        </div>
+      )}
       <ControlCard title="Seilposition" className="min-h-[280px]">
         {state ? (
           <ChairliftLoop
@@ -133,52 +163,76 @@ export function ChairliftControlPage() {
           </div>
         </ControlCard>
 
-        <ControlCard title="Test">
-          <div className="flex flex-col gap-3">
-            <TouchButton
-              variant={state?.virtual_encoder.enabled ? "default" : "outline"}
-              icon="lu:Gauge"
-              className="h-14"
-              onClick={() =>
-                setVirtualEncoder(!(state?.virtual_encoder.enabled ?? false))
-              }
-              disabled={!state || isMutating}
-            >
-              {state?.virtual_encoder.enabled
-                ? "Impulsgeber: Aus"
-                : "Impulsgeber: Ein"}
-            </TouchButton>
-            <label className="flex items-center gap-2 text-sm">
-              Geschwindigkeit
-              <input
-                className="w-20 rounded border px-2 py-1 text-right font-mono"
-                value={speedInput}
-                onChange={(e) => setSpeedInput(e.target.value)}
-                onBlur={applySpeed}
-                onKeyDown={(e) => e.key === "Enter" && applySpeed()}
-              />
-              m/s (0–5)
-            </label>
-            <TouchButton
-              variant="default"
-              icon="lu:CableCar"
-              className="h-14"
-              onClick={() => departure()}
-              disabled={!state || isMutating}
-            >
-              Abfahrt auslösen
-            </TouchButton>
-            <TouchButton
-              variant="outline"
-              icon="lu:Flag"
-              className="h-14"
-              onClick={() => pressMarkKey()}
-              disabled={!state || isMutating}
-            >
-              Markiertaste
-            </TouchButton>
+        <ControlCard title="Ausgänge">
+          <div className="flex flex-col gap-1 text-lg">
+            <Input
+              label="KL1 / Ausgang 1 Bergstation"
+              on={state?.outputs.do1}
+            />
+            <Input label="KL2 / Ausgang 2 Talstation" on={state?.outputs.do2} />
           </div>
         </ControlCard>
+
+        {testMode && (
+          <ControlCard title="Test">
+            <div className="flex flex-col gap-3">
+              <TouchButton
+                variant="outline"
+                icon="lu:Gauge"
+                className={
+                  "h-14" +
+                  (state?.virtual_encoder.enabled
+                    ? " border-orange-500 bg-orange-500 text-white hover:bg-orange-600"
+                    : "")
+                }
+                onClick={() =>
+                  setVirtualEncoder(!(state?.virtual_encoder.enabled ?? false))
+                }
+                disabled={!state || isMutating}
+              >
+                {state?.virtual_encoder.enabled
+                  ? `Impulsgeber: Ein (${state.virtual_encoder.speed_mps.toFixed(1)} m/s)`
+                  : "Impulsgeber: Aus"}
+              </TouchButton>
+              <TouchButton
+                variant="default"
+                icon="lu:CableCar"
+                className="h-14"
+                onClick={() => departure()}
+                disabled={!state || isMutating}
+              >
+                Abfahrt auslösen
+              </TouchButton>
+              <TouchButton
+                variant="outline"
+                icon="lu:Flag"
+                className="h-14"
+                onClick={() => pressMarkKey()}
+                disabled={!state || isMutating}
+              >
+                Markiertaste
+              </TouchButton>
+              <div className="flex gap-2">
+                <TouchButton
+                  variant="outline"
+                  className="h-12 flex-1"
+                  onClick={() => testOutput(1)}
+                  disabled={!state || isMutating}
+                >
+                  Ausgang 1 testen
+                </TouchButton>
+                <TouchButton
+                  variant="outline"
+                  className="h-12 flex-1"
+                  onClick={() => testOutput(2)}
+                  disabled={!state || isMutating}
+                >
+                  Ausgang 2 testen
+                </TouchButton>
+              </div>
+            </div>
+          </ControlCard>
+        )}
       </div>
     </Page>
   );
