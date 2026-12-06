@@ -7,7 +7,10 @@ use crate::{MachineHardware, MachineNew};
 use super::ChairliftMachine;
 use super::api::ChairliftMachineNamespace;
 use super::config::ChairliftConfig;
+use super::signals::{DebouncedInput, SpeedEstimator, VirtualEncoder};
+use super::tracker::ChairTracker;
 
+#[cfg_attr(not(test), allow(dead_code))]
 fn create_chairs(config: &ChairliftConfig) -> Vec<super::chair::Chair> {
     (1..=113)
         .map(|id| super::chair::Chair::new(id, super::position::RopePosition::new(config)))
@@ -45,11 +48,15 @@ impl MachineNew for ChairliftMachine {
             receiver,
             wago_750_354,
             last_encoder_input: false,
+            raw_inputs: [false; 8],
+            valley_exit_input: DebouncedInput::default(),
+            mark_key_input: DebouncedInput::default(),
+            valley_entry_input: DebouncedInput::default(),
+            virtual_encoder: VirtualEncoder::new(),
+            speed: SpeedEstimator::new(),
             namespace: ChairliftMachineNamespace { namespace: None },
             last_state_emit: std::time::Instant::now(),
-            rope_position: super::position::RopePosition::new(&config),
-            chairs: create_chairs(&config),
-            config,
+            tracker: ChairTracker::new(config),
         };
 
         machine.emit_state();
