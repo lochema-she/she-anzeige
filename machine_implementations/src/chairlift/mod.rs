@@ -13,6 +13,7 @@ pub mod chair;
 pub mod config;
 pub mod new;
 pub mod position;
+pub mod settings;
 pub mod signals;
 pub mod tracker;
 
@@ -43,6 +44,21 @@ pub struct ChairliftMachine {
     last_state_emit: Instant,
 
     pub tracker: tracker::ChairTracker,
+
+    /// Einstellungen (in Impulsen) und wo sie gespeichert werden.
+    settings: settings::ChairliftSettings,
+    settings_path: std::path::PathBuf,
+    /// Fehlermeldung vom letzten Speichern, für die Oberfläche.
+    settings_error: Option<String>,
+    settings_lock: signals::SettingsLock,
+    /// Testmodus: blendet Testknöpfe und Ausgangshinweis ein. Nach dem Start aus.
+    test_mode: bool,
+    /// DO1 (Bergstation) und DO2 (Talstation).
+    outputs: [signals::PulseOutput; 2],
+    output_levels: [bool; 2],
+    /// Ausgelöste Ausgänge, die im nächsten Zyklus geschaltet werden.
+    pending_triggers: Vec<tracker::OutputTrigger>,
+    last_output_event: Option<api::OutputEvent>,
 }
 
 /// Activates the first inactive chair. Superseded by
@@ -80,8 +96,97 @@ impl ChairliftMachine {
     /// Impulsgeber läuft, damit sich die beiden nicht addieren.
     pub fn process_encoder_pulse(&mut self) {
         if !self.virtual_encoder.enabled() {
-            self.tracker.add_pulses(1);
+            self.add_pulses(1);
         }
+    }
+
+    /// Impulse an den Tracker geben und ausgelöste Ausgänge vormerken.
+    fn add_pulses(&mut self, pulses: u64) {
+        let triggers = self.tracker.add_pulses(pulses);
+        self.pending_triggers.extend(triggers);
+    }
+
+    /// Einstellungen übernehmen (ohne zu speichern).
+    fn apply_settings(&mut self, settings: settings::ChairliftSettings) {
+        self.settings = settings;
+        self.tracker.set_config(settings.to_config());
+        self.tracker.set_output_leads(
+            settings.output_mountain.lead_pulses,
+            settings.output_valley.lead_pulses,
+        );
+        self.virtual_encoder
+            .set_speed_mps(settings.virtual_encoder_speed_mps);
+    }
+
+    /// Einstellungen prüfen, speichern und übernehmen.
+    pub fn save_settings(&mut self, settings: settings::ChairliftSettings) -> Result<(), String> {
+        settings.validate()?;
+        settings.save(&self.settings_path).map_err(|e| {
+            format!(
+                "Speichern nach {} fehlgeschlagen: {e}",
+                self.settings_path.display()
+            )
+        })?;
+        self.apply_settings(settings);
+        tracing::info!("Chairlift: Einstellungen gespeichert: {settings:?}");
+        Ok(())
+    }
+
+    /// Testmodus ein/aus. Aus schaltet auch den virtuellen Impulsgeber aus.
+    pub fn set_test_mode(&mut self, enabled: bool) {
+        self.test_mode = enabled;
+        if !enabled {
+            self.virtual_encoder.set_enabled(false);
+        }
+    }
+
+    /// Schaltet DO1/DO2 für ausgelöste Ausgänge ein.
+    fn fire_pending_outputs(&mut self, now: std::time::Instant) {
+        for trigger in std::mem::take(&mut self.pending_triggers) {
+            let (index, out, lead_pulses) = match trigger.output {
+                1 => (
+                    0,
+                    self.settings.output_mountain,
+                    self.settings.output_mountain.lead_pulses,
+                ),
+                _ => (
+                    1,
+                    self.settings.output_valley,
+                    self.settings.output_valley.lead_pulses,
+                ),
+            };
+            self.outputs[index].trigger(now, std::time::Duration::from_millis(out.pulse_ms));
+            tracing::info!(
+                "Chairlift: Ausgang {}: Impuls {} ms, markierter Sessel {} ist {} Impulse vor der Station",
+                trigger.output,
+                out.pulse_ms,
+                trigger.chair_id,
+                lead_pulses
+            );
+            self.record_output_event(trigger.output, out.pulse_ms, Some(lead_pulses));
+        }
+    }
+
+    fn record_output_event(&mut self, output: u8, pulse_ms: u64, lead_pulses: Option<u64>) {
+        let seq = self.last_output_event.as_ref().map_or(1, |e| e.seq + 1);
+        let ppm = self.tracker.config().pulses_per_meter.max(1) as f64;
+        self.last_output_event = Some(api::OutputEvent {
+            seq,
+            output,
+            pulse_s: pulse_ms as f64 / 1000.0,
+            lead_meters: lead_pulses.map(|p| p as f64 / ppm),
+        });
+    }
+
+    /// Testknopf: Ausgang von Hand pulsen, um die Verdrahtung zu prüfen.
+    pub fn test_output(&mut self, output: u8, now: std::time::Instant) {
+        let (index, out) = match output {
+            1 => (0, self.settings.output_mountain),
+            2 => (1, self.settings.output_valley),
+            _ => return,
+        };
+        self.outputs[index].trigger(now, std::time::Duration::from_millis(out.pulse_ms));
+        self.record_output_event(output, out.pulse_ms, None);
     }
 
     pub fn chair_position(&self, id: u16) -> Option<u64> {
@@ -143,6 +248,16 @@ impl ChairliftMachine {
                         .map(|p| p as f64 / pulses_per_meter as f64),
                 }
             }),
+            test_mode: self.test_mode,
+            settings: self.settings,
+            settings_unlocked: self.settings_lock.is_unlocked(std::time::Instant::now()),
+            wrong_password: self.settings_lock.wrong_password(),
+            settings_error: self.settings_error.clone(),
+            outputs: api::OutputsEvent {
+                do1: self.output_levels[0],
+                do2: self.output_levels[1],
+            },
+            last_output_event: self.last_output_event.clone(),
             virtual_encoder: api::VirtualEncoderEvent {
                 enabled: self.virtual_encoder.enabled(),
                 speed_mps: self.virtual_encoder.speed_mps(),

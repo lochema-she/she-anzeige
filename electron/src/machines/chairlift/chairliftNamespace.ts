@@ -43,6 +43,25 @@ export const chairEventSchema = z.object({
   marked: z.boolean(),
 });
 
+export const outputSettingsSchema = z.object({
+  /** Vorlauf vor der Einfahrt der Station, in Impulsen */
+  lead_pulses: z.number(),
+  /** Impulslänge in Millisekunden */
+  pulse_ms: z.number(),
+});
+
+/** Einstellungen, wie sie der Server speichert (Impulse, ms) */
+export const settingsSchema = z.object({
+  valley_to_mountain_pulses: z.number(),
+  mountain_to_valley_pulses: z.number(),
+  mountain_station_pulses: z.number(),
+  output_mountain: outputSettingsSchema,
+  output_valley: outputSettingsSchema,
+  virtual_encoder_speed_mps: z.number(),
+});
+
+export type ChairliftSettings = z.infer<typeof settingsSchema>;
+
 export const stateEventSchema = eventSchema(
   z.object({
     rope_position_pulses: z.number(),
@@ -57,6 +76,20 @@ export const stateEventSchema = eventSchema(
     speed_mps: z.number(),
     mark_pending: z.boolean(),
     deviation_warning: z.object({ meters: z.number().nullable() }).nullable(),
+    test_mode: z.boolean(),
+    settings: settingsSchema,
+    settings_unlocked: z.boolean(),
+    wrong_password: z.boolean(),
+    settings_error: z.string().nullable(),
+    outputs: z.object({ do1: z.boolean(), do2: z.boolean() }),
+    last_output_event: z
+      .object({
+        seq: z.number(),
+        output: z.number(),
+        pulse_s: z.number(),
+        lead_meters: z.number().nullable(),
+      })
+      .nullable(),
     virtual_encoder: z.object({
       enabled: z.boolean(),
       speed_mps: z.number(),

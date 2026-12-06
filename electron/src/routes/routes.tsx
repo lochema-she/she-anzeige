@@ -68,6 +68,7 @@ import { WagoSerialControlPage } from "@/machines/wago_serial/WagoSerialControlP
 
 import { ChairliftPage } from "@/machines/chairlift/ChairliftPage";
 import { ChairliftControlPage } from "@/machines/chairlift/ChairliftControlPage";
+import { ChairliftSettingsPage } from "@/machines/chairlift/ChairliftSettingsPage";
 
 import { Mock1ControlPage } from "@/machines/minimal_machines/mock/mock1/Mock1ControlPage";
 import { Mock1GraphPage } from "@/machines/minimal_machines/mock/mock1/Mock1Graph";
@@ -644,6 +645,12 @@ export const chairlift1ControlRoute = createRoute({
   component: () => <ChairliftControlPage />,
 });
 
+export const chairlift1SettingsRoute = createRoute({
+  getParentRoute: () => chairlift1SerialRoute,
+  path: "settings",
+  component: () => <ChairliftSettingsPage />,
+});
+
 export const wago750_501TestMachineSerialRoute = createRoute({
   getParentRoute: () => machinesRoute,
   path: "wago750501testmachine/$serial",
@@ -786,7 +793,10 @@ export const rootTree = RootRoute.addChildren([
 
       wagoSerialSerialRoute.addChildren([wagoSerialControlRoute]),
 
-      chairlift1SerialRoute.addChildren([chairlift1ControlRoute]),
+      chairlift1SerialRoute.addChildren([
+        chairlift1ControlRoute,
+        chairlift1SettingsRoute,
+      ]),
 
       digitalInputTestMachineSerialRoute.addChildren([
         digitalInputTestMachineControlRoute,

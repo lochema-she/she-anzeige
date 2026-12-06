@@ -3,7 +3,11 @@ import { chairlift1 } from "@/machines/properties";
 import { MachineIdentificationUnique } from "@/machines/types";
 import { chairlift1SerialRoute } from "@/routes/routes";
 import { useMemo } from "react";
-import { useChairliftNamespace } from "./chairliftNamespace";
+import {
+  ChairliftSettings,
+  settingsSchema,
+  useChairliftNamespace,
+} from "./chairliftNamespace";
 import z from "zod";
 import { useMachineMutate } from "@/client/useClient";
 
@@ -12,9 +16,11 @@ const mutationSchema = z.union([
   z.literal("MarkKey"),
   z.object({ SetMarked: z.object({ id: z.number(), marked: z.boolean() }) }),
   z.object({ SetVirtualEncoder: z.object({ enabled: z.boolean() }) }),
-  z.object({
-    SetVirtualEncoderSpeed: z.object({ speed_mps: z.number() }),
-  }),
+  z.object({ TestOutput: z.object({ output: z.number() }) }),
+  z.object({ Unlock: z.object({ password: z.string() }) }),
+  z.literal("Lock"),
+  z.object({ SaveSettings: z.object({ settings: settingsSchema }) }),
+  z.object({ SetTestMode: z.object({ enabled: z.boolean() }) }),
 ]);
 
 type Mutation = z.infer<typeof mutationSchema>;
@@ -63,7 +69,12 @@ export function useChairlift() {
       mutate({ SetMarked: { id, marked } }),
     setVirtualEncoder: (enabled: boolean) =>
       mutate({ SetVirtualEncoder: { enabled } }),
-    setVirtualEncoderSpeed: (speed_mps: number) =>
-      mutate({ SetVirtualEncoderSpeed: { speed_mps } }),
+    /** Test: Ausgang 1 (Berg) oder 2 (Tal) einmal pulsen */
+    testOutput: (output: 1 | 2) => mutate({ TestOutput: { output } }),
+    unlock: (password: string) => mutate({ Unlock: { password } }),
+    lock: () => mutate("Lock"),
+    saveSettings: (settings: ChairliftSettings) =>
+      mutate({ SaveSettings: { settings } }),
+    setTestMode: (enabled: boolean) => mutate({ SetTestMode: { enabled } }),
   };
 }

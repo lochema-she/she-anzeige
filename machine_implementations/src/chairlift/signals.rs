@@ -197,6 +197,79 @@ impl Default for SpeedEstimator {
     }
 }
 
+/// Ausgang mit Impuls fester Länge (DO1, DO2). Ein neuer Auslöser während
+/// eines laufenden Impulses verlängert ihn bis zur vollen Länge ab jetzt.
+#[derive(Debug, Clone, Default)]
+pub struct PulseOutput {
+    on_until: Option<Instant>,
+}
+
+impl PulseOutput {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn trigger(&mut self, now: Instant, length: Duration) {
+        let until = now + length;
+        self.on_until = Some(match self.on_until {
+            Some(current) if current > until => current,
+            _ => until,
+        });
+    }
+
+    /// Pegel des Ausgangs zum Zeitpunkt `now`.
+    pub fn is_on(&mut self, now: Instant) -> bool {
+        match self.on_until {
+            Some(until) if now < until => true,
+            Some(_) => {
+                self.on_until = None;
+                false
+            }
+            None => false,
+        }
+    }
+
+    pub fn off(&mut self) {
+        self.on_until = None;
+    }
+}
+
+/// Freischaltung der Einstellungen per Passwort. Bleibt eine Weile gültig,
+/// damit nicht jeder Speichern-Klick das Passwort braucht, und läuft ab, falls
+/// jemand die Einstellungen offen stehen lässt.
+#[derive(Debug, Clone, Default)]
+pub struct SettingsLock {
+    unlocked_until: Option<Instant>,
+    /// Letzter Versuch war ein falsches Passwort (für die Meldung in der Oberfläche).
+    wrong_password: bool,
+}
+
+impl SettingsLock {
+    pub const UNLOCK_DURATION: Duration = Duration::from_secs(15 * 60);
+
+    pub fn unlock(&mut self, password: &str, expected: &str, now: Instant) -> bool {
+        let ok = password.trim() == expected;
+        self.wrong_password = !ok;
+        if ok {
+            self.unlocked_until = Some(now + Self::UNLOCK_DURATION);
+        }
+        ok
+    }
+
+    pub fn lock(&mut self) {
+        self.unlocked_until = None;
+        self.wrong_password = false;
+    }
+
+    pub fn is_unlocked(&self, now: Instant) -> bool {
+        self.unlocked_until.is_some_and(|until| now < until)
+    }
+
+    pub fn wrong_password(&self) -> bool {
+        self.wrong_password
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -304,5 +377,47 @@ mod tests {
             speed.update(t0 + ms(i * 250), 36, 29);
         }
         assert_eq!(speed.speed_mps(), 0.0);
+    }
+
+    #[test]
+    fn pulse_output_is_on_for_the_set_length() {
+        let t0 = Instant::now();
+        let mut out = PulseOutput::new();
+        assert!(!out.is_on(t0));
+        out.trigger(t0, ms(1000));
+        assert!(out.is_on(t0));
+        assert!(out.is_on(t0 + ms(999)));
+        assert!(!out.is_on(t0 + ms(1000)));
+        assert!(!out.is_on(t0 + ms(5000)));
+    }
+
+    #[test]
+    fn pulse_output_retrigger_extends_pulse() {
+        let t0 = Instant::now();
+        let mut out = PulseOutput::new();
+        out.trigger(t0, ms(1000));
+        out.trigger(t0 + ms(800), ms(1000));
+        assert!(out.is_on(t0 + ms(1500)));
+        assert!(!out.is_on(t0 + ms(1800)));
+    }
+
+    #[test]
+    fn settings_lock_needs_right_password_and_expires() {
+        let t0 = Instant::now();
+        let mut lock = SettingsLock::default();
+        assert!(!lock.is_unlocked(t0));
+
+        assert!(!lock.unlock("1234", "3778", t0));
+        assert!(lock.wrong_password());
+        assert!(!lock.is_unlocked(t0));
+
+        assert!(lock.unlock("3778", "3778", t0));
+        assert!(!lock.wrong_password());
+        assert!(lock.is_unlocked(t0 + Duration::from_secs(60)));
+        assert!(!lock.is_unlocked(t0 + SettingsLock::UNLOCK_DURATION));
+
+        lock.unlock("3778", "3778", t0);
+        lock.lock();
+        assert!(!lock.is_unlocked(t0));
     }
 }

@@ -1,7 +1,9 @@
 use std::time::{Duration, Instant};
 
 use qitech_lib::ethercat_hal::devices::wago_modules::wago_750_430::Wago750_430;
+use qitech_lib::ethercat_hal::devices::wago_modules::wago_750_501::Wago750_501;
 use qitech_lib::ethercat_hal::io::digital_input::DigitalInputDevice;
+use qitech_lib::ethercat_hal::io::digital_output::DigitalOutputDevice;
 use qitech_lib::machines::{
     Machine, MachineDataRegistry, MachineError, MachineIdentificationUnique,
 };
@@ -22,6 +24,29 @@ impl ChairliftMachine {
     const VALLEY_EXIT_PORT: usize = 2; // DI2 Ausfahrt Talstation, KL2
     const MARK_KEY_PORT: usize = 4; // DI3 Markiertaste, KL3
     const VALLEY_ENTRY_PORT: usize = 6; // DI4 Einfahrt Talstation, KL4
+
+    /// Ausgänge auf der 750-501. Verdrahtung: Ausgang 1 zwischen Klemme 1 und 2,
+    /// Ausgang 2 zwischen Klemme 5 und 6. Am 06.12.2026 an der Maschine geprüft
+    /// (Testknöpfe „Ausgang 1/2 testen“).
+    const MOUNTAIN_OUTPUT_PORT: usize = 0; // DO1 Bergstation, Klemme 1–2
+    const VALLEY_OUTPUT_PORT: usize = 1; // DO2 Talstation, Klemme 5–6
+
+    /// Schreibt DO1/DO2 auf die erste 750-501 am Koppler.
+    fn write_outputs(&mut self, now: Instant) {
+        let levels = [self.outputs[0].is_on(now), self.outputs[1].is_on(now)];
+        self.output_levels = levels;
+        let mut coupler = self.wago_750_354.borrow_mut();
+        let Some(dout) = coupler
+            .slot_devices
+            .iter_mut()
+            .flatten()
+            .find_map(|device| device.as_any_mut().downcast_mut::<Wago750_501>())
+        else {
+            return;
+        };
+        dout.set_output(Self::MOUNTAIN_OUTPUT_PORT, levels[0]);
+        dout.set_output(Self::VALLEY_OUTPUT_PORT, levels[1]);
+    }
 
     /// Reads all 8 bits of the first 750-430 on the coupler, by process image index.
     fn read_raw_inputs(&self) -> [bool; 8] {
@@ -53,7 +78,7 @@ impl ChairliftMachine {
         let pulses = self
             .virtual_encoder
             .tick(now, self.tracker.config().pulses_per_meter);
-        self.tracker.add_pulses(pulses);
+        self.add_pulses(pulses);
 
         // Einfahrt vor Ausfahrt auswerten, damit bei gleichzeitigen Flanken der
         // einfahrende Sessel gelöscht wird, bevor der nächste ausfährt.
@@ -83,6 +108,8 @@ impl Machine for ChairliftMachine {
 
         let now = Instant::now();
         self.poll_inputs(now);
+        self.fire_pending_outputs(now);
+        self.write_outputs(now);
 
         if now.duration_since(self.last_state_emit) > Duration::from_secs_f64(1.0 / 30.0) {
             self.emit_state();

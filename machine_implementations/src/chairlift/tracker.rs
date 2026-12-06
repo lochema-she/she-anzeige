@@ -16,6 +16,15 @@ pub const CHAIR_COUNT: u16 = 113;
 /// Vorschlag aus SPEC 5.3, noch zu bestätigen.
 pub const DEVIATION_TOLERANCE_METERS: u64 = 20;
 
+/// Ein Ausgang wurde rechnerisch ausgelöst (SPEC 5.6).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct OutputTrigger {
+    /// 1 = Bergstation (DO1), 2 = Talstation (DO2).
+    pub output: u8,
+    /// Nummer des markierten Sessels.
+    pub chair_id: u16,
+}
+
 /// Warnung „Abweichung Sesselposition: Korrigiert“ (SPEC 5.3).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct DeviationWarning {
@@ -50,6 +59,10 @@ pub struct ChairTracker {
     /// Markiertaste gedrückt: nächste Ausfahrt wird markiert.
     mark_pending: bool,
     deviation_warning: Option<DeviationWarning>,
+    /// Vorlauf Ausgang 1 vor der Einfahrt Bergstation, in Impulsen.
+    mountain_lead_pulses: u64,
+    /// Vorlauf Ausgang 2 vor der Einfahrt Talstation, in Impulsen.
+    valley_lead_pulses: u64,
 }
 
 impl ChairTracker {
@@ -65,7 +78,41 @@ impl ChairTracker {
             next_departure_id: 1,
             mark_pending: false,
             deviation_warning: None,
+            mountain_lead_pulses: 35 * 29,
+            valley_lead_pulses: 35 * 29,
         }
+    }
+
+    /// Neues Streckenmodell aus den Einstellungen. Die Sessel behalten ihre
+    /// Umlaufposition `s`, nur die Abschnitte verschieben sich.
+    pub fn set_config(&mut self, config: ChairliftConfig) {
+        self.config = config;
+        let mut rope = RopePosition::new(&config);
+        rope.set_pulses(self.total_pulses);
+        self.rope_position = rope;
+    }
+
+    /// Vorlauf der beiden Ausgänge in Impulsen (Ausgang 1 Berg, Ausgang 2 Tal).
+    pub fn set_output_leads(&mut self, mountain_lead_pulses: u64, valley_lead_pulses: u64) {
+        self.mountain_lead_pulses = mountain_lead_pulses;
+        self.valley_lead_pulses = valley_lead_pulses;
+    }
+
+    /// Umlaufposition, an der Ausgang 1 auslöst (Vorlauf vor der Bergstation).
+    pub fn mountain_trigger_pulses(&self) -> u64 {
+        self.config
+            .valley_to_mountain_pulses
+            .saturating_sub(self.mountain_lead_pulses)
+            .max(1)
+    }
+
+    /// Umlaufposition, an der Ausgang 2 auslöst (Vorlauf vor der Talstation).
+    pub fn valley_trigger_pulses(&self) -> u64 {
+        let down_start = self.config.valley_to_mountain_pulses + self.config.dwell_berg_pulses();
+        self.config
+            .valley_entry_pulses()
+            .saturating_sub(self.valley_lead_pulses)
+            .max(down_start + 1)
     }
 
     pub fn config(&self) -> &ChairliftConfig {
@@ -121,13 +168,22 @@ impl ChairTracker {
     }
 
     /// Ein oder mehrere Encoder-Impulse (DI1 oder virtueller Impulsgeber).
-    pub fn add_pulses(&mut self, pulses: u64) {
+    ///
+    /// Gibt die Ausgänge zurück, die dabei ausgelöst wurden: Ausgang 1, wenn ein
+    /// markierter Sessel den Vorlauf vor der Bergstation erreicht, Ausgang 2 vor
+    /// der Talstation (SPEC 5.6, rein rechnerisch).
+    pub fn add_pulses(&mut self, pulses: u64) -> Vec<OutputTrigger> {
+        let mut triggers = Vec::new();
         if pulses == 0 {
-            return;
+            return triggers;
         }
         let before = self.total_pulses;
         self.total_pulses += pulses;
         self.rope_position.add_pulses(pulses);
+
+        let mountain_trigger = self.mountain_trigger_pulses();
+        let valley_trigger = self.valley_trigger_pulses();
+        let crossed = |from: u64, to: u64, point: u64| from < point && to >= point;
 
         // Markierung löschen, sobald ein markierter Sessel in die Bergstation
         // einfährt (SPEC 5.6). In der Talstation erledigt das DI4.
@@ -136,11 +192,24 @@ impl ChairTracker {
             if let (Some(s_before), Some(s_after)) =
                 (chair.traveled(before), chair.traveled(self.total_pulses))
             {
-                if s_before < mountain && s_after >= mountain {
+                if crossed(s_before, s_after, mountain_trigger) {
+                    triggers.push(OutputTrigger {
+                        output: 1,
+                        chair_id: chair.id,
+                    });
+                }
+                if crossed(s_before, s_after, valley_trigger) {
+                    triggers.push(OutputTrigger {
+                        output: 2,
+                        chair_id: chair.id,
+                    });
+                }
+                if crossed(s_before, s_after, mountain) {
                     chair.marked = false;
                 }
             }
         }
+        triggers
     }
 
     /// Ausfahrt Talstation (DI2): der nächste Sessel im Kreis wird aktiviert und
@@ -545,5 +614,120 @@ mod tests {
         assert_eq!(t.departure(), 1);
         assert_eq!(t.traveled(1), Some(0));
         assert!(!t.chair(1).unwrap().marked);
+    }
+    const LEAD: u64 = 35 * PPM; // 1015
+
+    #[test]
+    fn marked_chair_triggers_output_1_before_mountain_station() {
+        let mut t = tracker();
+        t.press_mark_key();
+        t.departure();
+
+        assert!(t.add_pulses(UP - LEAD - 1).is_empty());
+        assert_eq!(
+            t.add_pulses(1),
+            vec![OutputTrigger {
+                output: 1,
+                chair_id: 1
+            }]
+        );
+        // Nur einmal, und bis zur Einfahrt bleibt er markiert.
+        assert!(t.add_pulses(LEAD - 1).is_empty());
+        assert!(t.chair(1).unwrap().marked);
+        t.add_pulses(1);
+        assert!(!t.chair(1).unwrap().marked);
+    }
+
+    #[test]
+    fn marked_chair_triggers_output_2_before_valley_station() {
+        let mut t = tracker();
+        t.departure();
+        t.add_pulses(UP + DWELL + 100); // auf der Talfahrt
+        assert!(t.set_marked(1, true));
+
+        assert!(
+            t.add_pulses(ENTRY - LEAD - (UP + DWELL + 100) - 1)
+                .is_empty()
+        );
+        assert_eq!(
+            t.add_pulses(1),
+            vec![OutputTrigger {
+                output: 2,
+                chair_id: 1
+            }]
+        );
+        assert!(t.add_pulses(LEAD + 500).is_empty());
+    }
+
+    #[test]
+    fn unmarked_chairs_trigger_nothing() {
+        let mut t = tracker();
+        t.departure();
+        assert!(t.add_pulses(ENTRY + 1_000).is_empty());
+    }
+
+    #[test]
+    fn output_triggers_on_large_pulse_steps() {
+        // Der virtuelle Impulsgeber liefert mehrere Impulse auf einmal.
+        let mut t = tracker();
+        t.press_mark_key();
+        t.departure();
+        t.add_pulses(UP - LEAD - 3);
+        assert_eq!(t.add_pulses(10).len(), 1);
+    }
+
+    #[test]
+    fn several_marked_chairs_each_trigger() {
+        let mut t = tracker();
+        t.press_mark_key();
+        t.departure(); // 1
+        t.add_pulses(500);
+        t.press_mark_key();
+        t.departure(); // 2
+        let mut fired = Vec::new();
+        for _ in 0..UP {
+            fired.extend(t.add_pulses(1));
+        }
+        assert_eq!(
+            fired,
+            vec![
+                OutputTrigger {
+                    output: 1,
+                    chair_id: 1
+                },
+                OutputTrigger {
+                    output: 1,
+                    chair_id: 2
+                }
+            ]
+        );
+    }
+
+    #[test]
+    fn output_leads_are_adjustable() {
+        let mut t = tracker();
+        t.set_output_leads(0, 20 * PPM);
+        assert_eq!(t.mountain_trigger_pulses(), UP);
+        assert_eq!(t.valley_trigger_pulses(), ENTRY - 20 * PPM);
+
+        t.press_mark_key();
+        t.departure();
+        assert!(t.add_pulses(UP - 1).is_empty());
+        assert_eq!(t.add_pulses(1).len(), 1);
+    }
+
+    #[test]
+    fn set_config_keeps_chair_positions() {
+        let mut t = tracker();
+        t.departure();
+        t.add_pulses(1_000);
+        let mut config = ChairliftConfig::default();
+        config.valley_to_mountain_pulses = 500;
+        t.set_config(config);
+        assert_eq!(t.traveled(1), Some(1_000));
+        assert_eq!(
+            t.section(t.chair(1).unwrap()),
+            ChairSection::MountainStation
+        );
     }
 }

@@ -14,6 +14,12 @@ export function ChairliftPage() {
           title: "Overview",
           icon: "lu:CableCar",
         },
+        {
+          link: "settings",
+          activeLink: "settings",
+          title: "Einstellungen",
+          icon: "lu:Settings",
+        },
       ]}
     />
   );
