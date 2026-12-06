@@ -22,15 +22,15 @@ pub struct ChairliftMachine {
     sender: Sender<MachineMessage>,
     receiver: Receiver<MachineMessage>,
 
-    /// WAGO 750-354 bus coupler carrying the 750-430 DI module (DI1 to DI4).
+    /// WAGO 750-354 bus coupler carrying the 750-430 DI module (DI1, DI2, DI5, DI6).
     wago_750_354: Rc<RefCell<Wago750_354>>,
     /// Last sampled encoder input value, used for software rising-edge detection.
     last_encoder_input: bool,
-    /// DI2: Näherungsschalter Ausfahrt Talstation.
+    /// DI5: Näherungsschalter Ausfahrt Talstation.
     valley_exit_input: signals::DebouncedInput,
-    /// DI3: Markiertaste.
+    /// DI2: Markiertaste.
     mark_key_input: signals::DebouncedInput,
-    /// DI4: Näherungsschalter Einfahrt Talstation.
+    /// DI6: Näherungsschalter Einfahrt Talstation.
     valley_entry_input: signals::DebouncedInput,
 
     /// Virtueller Impulsgeber für Tests. Solange er läuft, wird DI1 ignoriert.
@@ -86,14 +86,14 @@ impl ChairliftMachine {
         self.tracker.traveled(id)
     }
 
-    /// Ausfahrt Talstation (DI2 oder Testknopf).
+    /// Ausfahrt Talstation (DI5 oder Testknopf).
     pub fn departure(&mut self) -> u16 {
         let id = self.tracker.departure();
         tracing::debug!("Chairlift: Sessel {id} fährt aus der Talstation aus");
         id
     }
 
-    /// Einfahrt Talstation (DI4).
+    /// Einfahrt Talstation (DI6).
     pub fn valley_entry(&mut self) -> tracker::ValleyEntry {
         let result = self.tracker.valley_entry();
         match result {
@@ -111,7 +111,7 @@ impl ChairliftMachine {
         result
     }
 
-    /// Markiertaste (DI3 oder Testknopf).
+    /// Markiertaste (DI2 oder Testknopf).
     pub fn press_mark_key(&mut self) {
         self.tracker.press_mark_key();
     }
@@ -147,9 +147,9 @@ impl ChairliftMachine {
             },
             inputs: api::InputsEvent {
                 di1: self.last_encoder_input,
-                di2: self.valley_exit_input.level(),
-                di3: self.mark_key_input.level(),
-                di4: self.valley_entry_input.level(),
+                di5: self.valley_exit_input.level(),
+                di2: self.mark_key_input.level(),
+                di6: self.valley_entry_input.level(),
             },
             chairs: self
                 .tracker

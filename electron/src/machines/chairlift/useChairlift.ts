@@ -55,9 +55,9 @@ export function useChairlift() {
     state: state?.data,
     isLoading: !state,
     isMutating,
-    /** Test: wirkt wie DI2 (Ausfahrt Talstation) */
+    /** Test: wirkt wie DI5 (Ausfahrt Talstation) */
     departure: () => mutate("Departure"),
-    /** Test: wirkt wie DI3 (Markiertaste) */
+    /** Test: wirkt wie DI2 (Markiertaste) */
     pressMarkKey: () => mutate("MarkKey"),
     setMarked: (id: number, marked: boolean) =>
       mutate({ SetMarked: { id, marked } }),

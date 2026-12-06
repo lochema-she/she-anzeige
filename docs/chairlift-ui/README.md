@@ -12,7 +12,7 @@ Diesen Ordner z. B. nach `docs/chairlift-ui/` ins Repo legen.
 ```
 Lies docs/chairlift-ui/SPEC.md und öffne docs/chairlift-ui/mockup.html als visuelle Referenz.
 Baue die Chairlift-Oberfläche in electron/src/machines/chairlift/ entsprechend um und passe die
-Logik in machine_implementations/src/chairlift/ an (Stationsverhalten, DI2, DI3, DI4, DO1, DO2, Markieren, Warnhinweis).
+Logik in machine_implementations/src/chairlift/ an (Stationsverhalten, DI2, DI5, DI6, DO1, DO2, Markieren, Warnhinweis).
 Halte dich an die bestehenden Konventionen im Repo. Kläre die offenen Punkte aus Abschnitt 9
 mit mir, bevor du sie umsetzt. Erstelle zuerst einen Plan.
 ```

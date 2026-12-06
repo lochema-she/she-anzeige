@@ -6,7 +6,7 @@ pub struct ChairliftConfig {
     /// nach dem Ende der Bergfahrt unsichtbar, bevor er auf der Talfahrt erscheint.
     pub mountain_station_pulses: u64,
     /// Nur noch für die alte Zonen-Einteilung (`zone_at`). Die Talstation hat
-    /// keine Verweildauer, sie läuft über DI4 (Einfahrt) und DI2 (Ausfahrt).
+    /// keine Verweildauer, sie läuft über DI6 (Einfahrt) und DI5 (Ausfahrt).
     pub valley_station_pulses: u64,
     /// Encoder resolution: pulses generated per meter of rope travel.
     /// Needs to be calibrated to the real installation.
@@ -23,7 +23,7 @@ impl ChairliftConfig {
     }
 
     /// Umlaufposition, an der ein Sessel rechnerisch die Einfahrt der Talstation
-    /// (DI4) erreicht: Bergfahrt + Verweildauer Bergstation + Talfahrt.
+    /// (DI6) erreicht: Bergfahrt + Verweildauer Bergstation + Talfahrt.
     pub fn valley_entry_pulses(&self) -> u64 {
         self.valley_to_mountain_pulses + self.dwell_berg_pulses() + self.mountain_to_valley_pulses
     }

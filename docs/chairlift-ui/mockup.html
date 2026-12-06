@@ -146,8 +146,8 @@
       <div class="test hidden" id="test-tools">
         <span class="test-label">Test</span>
         <button class="btn" id="virt-btn" onclick="toggleVirtual()" title="erzeugt Encoder-Impulse statt DI1">Impulsgeber: Aus</button>
-        <button class="btn" onclick="sim.depart()" title="wie DI2">Abfahrt auslösen</button>
-        <button class="btn" onclick="sim.pressMarkKey()" title="wie DI3">Markiertaste</button>
+        <button class="btn" onclick="sim.depart()" title="wie DI5">Abfahrt auslösen</button>
+        <button class="btn" onclick="sim.pressMarkKey()" title="wie DI2">Markiertaste</button>
       </div>
     </div>
   </div>
@@ -202,7 +202,7 @@
           <div class="field-line"><input id="s-down" type="number" min="0" class="field" value="2000"><span>m</span><span class="pulses" data-for="s-down"></span></div></div>
       </div>
       <div class="card">
-        <div><h2>Bergstation</h2><p>Seilmeter, in denen ein Sessel in der Bergstation unsichtbar ist. Die Talstation läuft über die Sensoren (DI4, DI2) und hat keine Verweildauer.</p></div>
+        <div><h2>Bergstation</h2><p>Seilmeter, in denen ein Sessel in der Bergstation unsichtbar ist. Die Talstation läuft über die Sensoren (DI6, DI5) und hat keine Verweildauer.</p></div>
         <div class="field-row"><label for="s-berg">Verweildauer</label>
           <div class="field-line"><input id="s-berg" type="number" min="0" class="field" placeholder="[WERT]"><span>m</span><span class="pulses" data-for="s-berg"></span></div></div>
       </div>
@@ -241,10 +241,10 @@ const PPM = 29;              // Impulse pro Meter
 const L_UP = 2000;           // Bergfahrt, Meter (≈ 58 000 Impulse)
 const L_DOWN = 2000;         // Talfahrt, Meter
 const D_BERG = 60;           // Verweildauer Bergstation, Meter — PLATZHALTER, echter Wert offen
-const D_TAL = 60;            // Weg durch die Talstation (nur Simulation; im echten System steuern DI4/DI2)
+const D_TAL = 60;            // Weg durch die Talstation (nur Simulation; im echten System steuern DI6/DI5)
 const LEAD = { berg: 35, tal: 35 };   // Vorlauf der Ausgänge, Meter (Vorgabe 35 m ≈ 7 s bei 5 m/s)
 const PULSE_S = { berg: 1.0, tal: 1.0 }; // Impulslänge, Sekunden (einstellbar)
-const TOL = 20;              // Toleranz Abweichung an DI4, Meter — Vorschlag
+const TOL = 20;              // Toleranz Abweichung an DI6, Meter — Vorschlag
 const TOTAL = L_UP + D_BERG + L_DOWN + D_TAL;
 const SPACING = TOTAL / N;
 const SPEED = 5;             // m/s, echtes Seil (in der Simulation)
@@ -271,7 +271,7 @@ const IN_TAL = L_UP + D_BERG + L_DOWN;  // Umlaufposition der Talstation-Einfahr
 const sim = {
   offset: 0, marked: new Set([17, 64]), pending: false, running: true, virtual: false,
   speed(){ return this.virtual ? virtSpeed : SPEED; }, // virtueller Impulsgeber ersetzt DI1
-  hidden: new Set(),   // per DI4 gelöschte Sessel (unsichtbar bis zur Ausfahrt)
+  hidden: new Set(),   // per DI6 gelöschte Sessel (unsichtbar bis zur Ausfahrt)
   warn: false,
   tick(dt){
     if (!this.running) return;
@@ -289,13 +289,13 @@ const sim = {
       if (a === b) continue;
       // Einfahrt in eine Station: Markierung löschen
       if (b === 'berg' || b === 'tal') this.marked.delete(i);
-      // Simulation: DI4 löst genau bei der rechnerischen Einfahrt aus (keine Abweichung)
+      // Simulation: DI6 löst genau bei der rechnerischen Einfahrt aus (keine Abweichung)
       if (b === 'tal'){ this.hidden.delete(i); this.warn = false; }
       if (this.pending && a === 'tal' && b === 'up'){ this.marked.add(i); this.pending = false; }
     }
     this.offset = next;
   },
-  arrive(){ // DI4 (kein Testknopf; in der Konsole aufrufbar: sim.arrive()): Sessel auf der Talfahrt, der am nächsten bei der Einfahrt ist, wird gelöscht
+  arrive(){ // DI6 (kein Testknopf; in der Konsole aufrufbar: sim.arrive()): Sessel auf der Talfahrt, der am nächsten bei der Einfahrt ist, wird gelöscht
     let best = -1, bestD = Infinity;
     for (let i = 0; i < N; i++){
       const s = pos(i, this.offset);
@@ -307,7 +307,7 @@ const sim = {
     this.warn = best < 0 || bestD > TOL;   // Abweichung: korrigieren und Hinweis bis zur nächsten korrekten Einfahrt
     render();
   },
-  depart(){ // Test DI2: nächster Sessel in der Talstation startet bei 0
+  depart(){ // Test DI5: nächster Sessel in der Talstation startet bei 0
     // Vereinfachung der Simulation: alle Sessel haben gleichen Abstand, deshalb wird der ganze Umlauf verschoben.
     // Im echten System wird nur der ausfahrende Sessel auf 0 gesetzt (SPEC 5.2).
     let best = -1, bestS = -1;

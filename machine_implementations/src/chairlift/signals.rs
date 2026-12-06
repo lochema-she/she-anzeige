@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 /// Entprellter Digitaleingang mit Erkennung der steigenden Flanke.
 ///
 /// Ein neuer Pegel gilt erst, wenn er `stable_for` lang unverändert anliegt.
-/// Für die induktiven Näherungsschalter (DI2, DI4) und die Markiertaste (DI3).
+/// Für die induktiven Näherungsschalter (DI5, DI6) und die Markiertaste (DI2).
 /// Nicht für den Encoder (DI1), der bis ~145 Hz schnell ist.
 #[derive(Debug, Clone)]
 pub struct DebouncedInput {
@@ -65,7 +65,7 @@ impl Default for DebouncedInput {
 }
 
 /// Virtueller Impulsgeber für Tests: erzeugt Encoder-Impulse wie DI1 mit einer
-/// einstellbaren Seilgeschwindigkeit. Simuliert nur den Encoder, nicht DI2/DI4.
+/// einstellbaren Seilgeschwindigkeit. Simuliert nur den Encoder, nicht DI5/DI6.
 #[derive(Debug, Clone)]
 pub struct VirtualEncoder {
     enabled: bool,

@@ -11,13 +11,20 @@ use crate::{MachineApi, QiTechMachine};
 use super::ChairliftMachine;
 
 impl ChairliftMachine {
-    /// Ports on the WAGO 750-430 (Port1 == index 0).
-    const ENCODER_PORT: usize = 0; // DI1
-    const VALLEY_EXIT_PORT: usize = 1; // DI2
-    const MARK_KEY_PORT: usize = 2; // DI3
-    const VALLEY_ENTRY_PORT: usize = 3; // DI4
+    /// Kanäle auf der WAGO 750-430 (Kanal 1 == Index 0). Die Nummern entsprechen
+    /// der Beschriftung der Klemme, die so angeordnet ist:
+    /// ```text
+    /// 1 - 5
+    /// 2 - 6
+    /// 3 - 7
+    /// 4 - 8
+    /// ```
+    const ENCODER_PORT: usize = 0; // DI1, Klemme 1
+    const MARK_KEY_PORT: usize = 1; // DI2, Klemme 2
+    const VALLEY_EXIT_PORT: usize = 4; // DI5, Klemme 5
+    const VALLEY_ENTRY_PORT: usize = 5; // DI6, Klemme 6
 
-    /// Reads DI1 to DI4 from the first 750-430 on the coupler.
+    /// Reads DI1, DI2, DI5 and DI6 from the first 750-430 on the coupler.
     fn read_inputs(&self) -> [bool; 4] {
         let coupler = self.wago_750_354.borrow();
         let di = coupler
@@ -34,8 +41,8 @@ impl ChairliftMachine {
         ]
     }
 
-    /// Samples DI1 to DI4. DI1 counts a rope pulse on every rising edge
-    /// (single channel, always forward). DI2 to DI4 are debounced and act on
+    /// Samples DI1, DI2, DI5 and DI6. DI1 counts a rope pulse on every rising edge
+    /// (single channel, always forward). DI2, DI5 and DI6 are debounced and act on
     /// their rising edge.
     fn poll_inputs(&mut self, now: Instant) {
         let [encoder, valley_exit, mark_key, valley_entry] = self.read_inputs();

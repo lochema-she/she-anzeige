@@ -12,7 +12,7 @@ use super::position::RopePosition;
 /// Anzahl Sessel der Anlage. Nummern 1 bis 113 laufen intern im Kreis.
 pub const CHAIR_COUNT: u16 = 113;
 
-/// Toleranz an der Einfahrt Talstation (DI4), bevor eine Abweichung gemeldet wird.
+/// Toleranz an der Einfahrt Talstation (DI6), bevor eine Abweichung gemeldet wird.
 /// Vorschlag aus SPEC 5.3, noch zu bestätigen.
 pub const DEVIATION_TOLERANCE_METERS: u64 = 20;
 
@@ -23,7 +23,7 @@ pub struct DeviationWarning {
     pub deviation_pulses: Option<u64>,
 }
 
-/// Ergebnis einer Einfahrt in die Talstation (DI4).
+/// Ergebnis einer Einfahrt in die Talstation (DI6).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ValleyEntry {
     /// Sessel innerhalb der Toleranz gelöscht, eine bestehende Warnung ist weg.
@@ -125,11 +125,25 @@ impl ChairTracker {
         if pulses == 0 {
             return;
         }
+        let before = self.total_pulses;
         self.total_pulses += pulses;
         self.rope_position.add_pulses(pulses);
+
+        // Markierung löschen, sobald ein markierter Sessel in die Bergstation
+        // einfährt (SPEC 5.6). In der Talstation erledigt das DI6.
+        let mountain = self.config.valley_to_mountain_pulses;
+        for chair in self.chairs.iter_mut().filter(|chair| chair.marked) {
+            if let (Some(s_before), Some(s_after)) =
+                (chair.traveled(before), chair.traveled(self.total_pulses))
+            {
+                if s_before < mountain && s_after >= mountain {
+                    chair.marked = false;
+                }
+            }
+        }
     }
 
-    /// Ausfahrt Talstation (DI2): der nächste Sessel im Kreis wird aktiviert und
+    /// Ausfahrt Talstation (DI5): der nächste Sessel im Kreis wird aktiviert und
     /// auf Position 0 gesetzt. Steht die Markiertaste aus, wird er markiert.
     pub fn departure(&mut self) -> u16 {
         let id = self.next_departure_id;
@@ -144,7 +158,7 @@ impl ChairTracker {
         id
     }
 
-    /// Markiertaste (DI3): der nächste ausfahrende Sessel wird markiert.
+    /// Markiertaste (DI2): der nächste ausfahrende Sessel wird markiert.
     pub fn press_mark_key(&mut self) {
         self.mark_pending = true;
     }
@@ -160,7 +174,7 @@ impl ChairTracker {
         }
     }
 
-    /// Einfahrt Talstation (DI4): der Sessel, der rechnerisch am nächsten bei der
+    /// Einfahrt Talstation (DI6): der Sessel, der rechnerisch am nächsten bei der
     /// Einfahrt ist, wird gelöscht. Bei Abweichung über der Toleranz oder ohne
     /// Sessel auf der Talfahrt wird die Warnung gesetzt; sie bleibt bis zur
     /// nächsten Einfahrt innerhalb der Toleranz.
@@ -497,6 +511,28 @@ mod tests {
     }
 
     #[test]
+    fn marking_is_removed_when_chair_enters_mountain_station() {
+        let mut t = tracker();
+        t.press_mark_key();
+        t.departure();
+        t.add_pulses(UP - 1);
+        assert!(t.chair(1).unwrap().marked);
+        t.add_pulses(1);
+        assert!(!t.chair(1).unwrap().marked);
+    }
+
+    #[test]
+    fn marking_survives_mountain_station_entry_of_other_chairs() {
+        let mut t = tracker();
+        t.departure(); // 1
+        t.add_pulses(UP + DWELL + 100); // Sessel 1 auf der Talfahrt
+        assert!(t.set_marked(1, true));
+        t.departure(); // 2
+        t.add_pulses(UP); // Sessel 2 fährt in die Bergstation ein
+        assert!(t.chair(1).unwrap().marked);
+    }
+
+    #[test]
     fn redeparture_resets_marking_and_position() {
         let mut t = tracker();
         t.departure();
@@ -505,7 +541,7 @@ mod tests {
             t.departure();
         }
         t.add_pulses(5_000);
-        // Sessel 1 wurde nie gelöscht (DI4 verpasst), fährt trotzdem wieder aus.
+        // Sessel 1 wurde nie gelöscht (DI6 verpasst), fährt trotzdem wieder aus.
         assert_eq!(t.departure(), 1);
         assert_eq!(t.traveled(1), Some(0));
         assert!(!t.chair(1).unwrap().marked);
