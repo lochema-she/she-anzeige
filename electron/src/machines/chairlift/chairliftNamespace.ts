@@ -66,6 +66,7 @@ export const stateEventSchema = eventSchema(
       di2: z.boolean(),
       di3: z.boolean(),
       di4: z.boolean(),
+      raw: z.array(z.boolean()),
     }),
     chairs: z.array(chairEventSchema),
   }),

@@ -112,10 +112,24 @@ export function ChairliftControlPage() {
 
         <ControlCard title="Eingänge">
           <div className="flex flex-col gap-1 text-lg">
-            <Input label="DI1 Encoder" on={state?.inputs.di1} />
-            <Input label="DI2 Ausfahrt Tal" on={state?.inputs.di2} />
-            <Input label="DI3 Markiertaste" on={state?.inputs.di3} />
-            <Input label="DI4 Einfahrt Tal" on={state?.inputs.di4} />
+            <Input label="KL1 / DI1 Encoder" on={state?.inputs.di1} />
+            <Input label="KL2 / DI2 Ausfahrt Tal" on={state?.inputs.di2} />
+            <Input label="KL3 / DI3 Markiertaste" on={state?.inputs.di3} />
+            <Input label="KL4 / DI4 Einfahrt Tal" on={state?.inputs.di4} />
+            <div className="text-muted-foreground mt-2 text-sm">
+              Rohwerte Index 0 bis 7 (Inbetriebnahme)
+            </div>
+            <div className="flex gap-2">
+              {(state?.inputs.raw ?? Array(8).fill(false)).map((on, i) => (
+                <div key={i} className="flex flex-col items-center text-xs">
+                  <span
+                    className="inline-block size-3 rounded-full"
+                    style={{ backgroundColor: on ? "#16a34a" : "#9ca3af" }}
+                  />
+                  {i}
+                </div>
+              ))}
+            </div>
           </div>
         </ControlCard>
 

@@ -48,6 +48,7 @@ impl MachineNew for ChairliftMachine {
             receiver,
             wago_750_354,
             last_encoder_input: false,
+            raw_inputs: [false; 8],
             valley_exit_input: DebouncedInput::default(),
             mark_key_input: DebouncedInput::default(),
             valley_entry_input: DebouncedInput::default(),

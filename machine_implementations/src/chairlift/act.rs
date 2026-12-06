@@ -11,38 +11,40 @@ use crate::{MachineApi, QiTechMachine};
 use super::ChairliftMachine;
 
 impl ChairliftMachine {
-    /// Index im Prozessabbild der WAGO 750-430 für jeden Eingang. Die DI-Nummern
-    /// sind wie auf der Klemme aufgedruckt; WAGO nummeriert abwechselnd
-    /// (links DI1, DI3, DI5, DI7, rechts DI2, DI4, DI6, DI8). Der Index ist nicht
-    /// gleich der DI-Nummer minus 1. Diese Zuordnung wurde am 06.12.2026 an der
-    /// Maschine geprüft und funktioniert; nicht ohne neuen Test ändern.
-    const ENCODER_PORT: usize = 0; // DI1 Encoder
-    const MARK_KEY_PORT: usize = 1; // DI3 Markiertaste
-    const VALLEY_EXIT_PORT: usize = 4; // DI2 Ausfahrt Talstation
-    const VALLEY_ENTRY_PORT: usize = 5; // DI4 Einfahrt Talstation
+    /// Index im Prozessabbild der WAGO 750-430 für jeden Eingang.
+    /// Gewünschte Belegung: Klemme 1 bis 4 = DI1 bis DI4, Klemme 5 bis 8 frei.
+    ///
+    /// Am 06.12.2026 an der Maschine festgestellt: Index 0 = KL1, Index 4 = KL3,
+    /// Index 1 = KL5, Index 5 = KL7. Der Index ist also nicht gleich der
+    /// Klemmennummer minus 1. Für KL2 und KL4 sind Index 2 und 6 aus diesem
+    /// Muster abgeleitet und noch an der Maschine zu bestätigen (Karte „Eingänge“
+    /// zeigt dafür alle 8 Bits roh an).
+    const ENCODER_PORT: usize = 0; // DI1 Encoder, KL1 (geprüft)
+    const VALLEY_EXIT_PORT: usize = 2; // DI2 Ausfahrt Talstation, KL2 (abgeleitet)
+    const MARK_KEY_PORT: usize = 4; // DI3 Markiertaste, KL3 (geprüft)
+    const VALLEY_ENTRY_PORT: usize = 6; // DI4 Einfahrt Talstation, KL4 (abgeleitet)
 
-    /// Reads DI1 to DI4 from the first 750-430 on the coupler.
-    fn read_inputs(&self) -> [bool; 4] {
+    /// Reads all 8 bits of the first 750-430 on the coupler, by process image index.
+    fn read_raw_inputs(&self) -> [bool; 8] {
         let coupler = self.wago_750_354.borrow();
         let di = coupler
             .slot_devices
             .iter()
             .flatten()
             .find_map(|device| device.as_any().downcast_ref::<Wago750_430>());
-        let read = |port: usize| di.and_then(|di| di.get_input(port).ok()).unwrap_or(false);
-        [
-            read(Self::ENCODER_PORT),
-            read(Self::VALLEY_EXIT_PORT),
-            read(Self::MARK_KEY_PORT),
-            read(Self::VALLEY_ENTRY_PORT),
-        ]
+        std::array::from_fn(|port| di.and_then(|di| di.get_input(port).ok()).unwrap_or(false))
     }
 
     /// Samples DI1 to DI4. DI1 counts a rope pulse on every rising edge
     /// (single channel, always forward). DI2 to DI4 are debounced and act on
     /// their rising edge.
     fn poll_inputs(&mut self, now: Instant) {
-        let [encoder, valley_exit, mark_key, valley_entry] = self.read_inputs();
+        let raw = self.read_raw_inputs();
+        self.raw_inputs = raw;
+        let encoder = raw[Self::ENCODER_PORT];
+        let valley_exit = raw[Self::VALLEY_EXIT_PORT];
+        let mark_key = raw[Self::MARK_KEY_PORT];
+        let valley_entry = raw[Self::VALLEY_ENTRY_PORT];
 
         if encoder && !self.last_encoder_input {
             self.process_encoder_pulse();

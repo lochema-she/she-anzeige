@@ -26,6 +26,8 @@ pub struct ChairliftMachine {
     wago_750_354: Rc<RefCell<Wago750_354>>,
     /// Last sampled encoder input value, used for software rising-edge detection.
     last_encoder_input: bool,
+    /// Alle 8 Bits der 750-430 nach Index im Prozessabbild, für die Inbetriebnahme.
+    raw_inputs: [bool; 8],
     /// DI2: Näherungsschalter Ausfahrt Talstation.
     valley_exit_input: signals::DebouncedInput,
     /// DI3: Markiertaste.
@@ -150,6 +152,7 @@ impl ChairliftMachine {
                 di2: self.valley_exit_input.level(),
                 di3: self.mark_key_input.level(),
                 di4: self.valley_entry_input.level(),
+                raw: self.raw_inputs,
             },
             chairs: self
                 .tracker

@@ -24,16 +24,15 @@ Bedienung **nur per Maus**, kein Touch. Querformat, Layout passt sich der Bildsc
 
 | Signal | Klemme | Bedeutung |
 |---|---|---|
-| DI1 | WAGO 750-430 | Seil-Encoder, steigende Flanke = 1 Impuls |
-| DI2 | WAGO 750-430 | Induktiver Näherungsschalter Talstation **Ausfahrt**, HI wenn ein Sessel ausfährt |
-| DI3 | WAGO 750-430 | Markiertaste, HI bei Druck |
-| DI4 | WAGO 750-430 | Induktiver Näherungsschalter Talstation **Einfahrt**, HI wenn ein Sessel einfährt |
+| DI1 | WAGO 750-430, Klemme 1 | Seil-Encoder, steigende Flanke = 1 Impuls |
+| DI2 | WAGO 750-430, Klemme 2 | Induktiver Näherungsschalter Talstation **Ausfahrt**, HI wenn ein Sessel ausfährt |
+| DI3 | WAGO 750-430, Klemme 3 | Markiertaste, HI bei Druck |
+| DI4 | WAGO 750-430, Klemme 4 | Induktiver Näherungsschalter Talstation **Einfahrt**, HI wenn ein Sessel einfährt |
 | DO1 | WAGO 750-501 | Impuls, wenn ein markierter Sessel in die **Bergstation** einfährt (Länge einstellbar) |
 | DO2 | WAGO 750-501 | Impuls, wenn ein markierter Sessel in die **Talstation** einfährt (Länge einstellbar) |
 
-Die DI-Nummern sind so, wie sie auf der 750-430 aufgedruckt sind. WAGO nummeriert abwechselnd:
-links DI1, DI3, DI5, DI7, rechts DI2, DI4, DI6, DI8. DI5 bis DI8 sind frei.
-Im Programm ist der Index im Prozessabbild nicht gleich der DI-Nummer, siehe `act.rs` (an der Maschine geprüft am 06.12.).
+Die DI-Nummern sind die Klemmen 1 bis 4 der 750-430 (KL1 = DI1 … KL4 = DI4), die Klemmen 5 bis 8 sind frei.
+Im Programm ist der Index im Prozessabbild nicht gleich der Klemmennummer, siehe `act.rs`.
 
 DI2, DI3 und DI4 sind seit Schritt 1 (Server-Logik) angebunden, DO1 und DO2 folgen in Schritt 2.
 

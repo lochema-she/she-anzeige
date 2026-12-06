@@ -50,6 +50,8 @@ pub struct InputsEvent {
     pub di2: bool,
     pub di3: bool,
     pub di4: bool,
+    /// Alle 8 Bits der 750-430 nach Index im Prozessabbild (0 bis 7).
+    pub raw: [bool; 8],
 }
 
 #[derive(Serialize, Debug, Clone)]
