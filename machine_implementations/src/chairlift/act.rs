@@ -14,15 +14,14 @@ impl ChairliftMachine {
     /// Index im Prozessabbild der WAGO 750-430 für jeden Eingang.
     /// Gewünschte Belegung: Klemme 1 bis 4 = DI1 bis DI4, Klemme 5 bis 8 frei.
     ///
-    /// Am 06.12.2026 an der Maschine festgestellt: Index 0 = KL1, Index 4 = KL3,
-    /// Index 1 = KL5, Index 5 = KL7. Der Index ist also nicht gleich der
-    /// Klemmennummer minus 1. Für KL2 und KL4 sind Index 2 und 6 aus diesem
-    /// Muster abgeleitet und noch an der Maschine zu bestätigen (Karte „Eingänge“
-    /// zeigt dafür alle 8 Bits roh an).
-    const ENCODER_PORT: usize = 0; // DI1 Encoder, KL1 (geprüft)
-    const VALLEY_EXIT_PORT: usize = 2; // DI2 Ausfahrt Talstation, KL2 (abgeleitet)
-    const MARK_KEY_PORT: usize = 4; // DI3 Markiertaste, KL3 (geprüft)
-    const VALLEY_ENTRY_PORT: usize = 6; // DI4 Einfahrt Talstation, KL4 (abgeleitet)
+    /// Der Index ist nicht gleich der Klemmennummer minus 1 (an der Maschine
+    /// festgestellt: Index 0 = KL1, 2 = KL2, 4 = KL3, 6 = KL4, 1 = KL5, 5 = KL7).
+    /// Belegung am 06.12.2026 an der Maschine geprüft; nicht ohne neuen Test ändern.
+    /// Die Karte „Eingänge“ zeigt alle 8 Bits roh an.
+    const ENCODER_PORT: usize = 0; // DI1 Encoder, KL1
+    const VALLEY_EXIT_PORT: usize = 2; // DI2 Ausfahrt Talstation, KL2
+    const MARK_KEY_PORT: usize = 4; // DI3 Markiertaste, KL3
+    const VALLEY_ENTRY_PORT: usize = 6; // DI4 Einfahrt Talstation, KL4
 
     /// Reads all 8 bits of the first 750-430 on the coupler, by process image index.
     fn read_raw_inputs(&self) -> [bool; 8] {
