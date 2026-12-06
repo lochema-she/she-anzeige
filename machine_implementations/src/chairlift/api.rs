@@ -11,14 +11,45 @@ use serde_json::Value;
 
 use crate::{MachineApi, MachineMessage, MachineValues};
 
-use super::{ChairliftMachine, chair::ChairState};
+use super::{
+    ChairliftMachine,
+    chair::{ChairSection, ChairState},
+};
 
 #[derive(Serialize, Debug, Clone)]
 pub struct ChairEvent {
     pub id: u16,
+    /// `NotActive` (in der Talstation) oder `OnRope` (unterwegs).
     pub status: ChairState,
+    /// Abschnitt des Umlaufs, siehe SPEC 5.1.
+    pub section: ChairSection,
+    /// Umlaufposition `s` seit der Ausfahrt Talstation.
     pub position_pulses: u64,
     pub position_meters: f64,
+    /// Position auf der Meterskala (0 m = Talstation), auf beiden Linien.
+    pub meter: f64,
+    pub marked: bool,
+}
+
+#[derive(Serialize, Debug, Clone)]
+pub struct DeviationWarningEvent {
+    /// Abweichung in Metern, `None` wenn rechnerisch kein Sessel in der Nähe war.
+    pub meters: Option<f64>,
+}
+
+#[derive(Serialize, Debug, Clone)]
+pub struct VirtualEncoderEvent {
+    pub enabled: bool,
+    pub speed_mps: f64,
+}
+
+/// Entprellte Pegel der Eingänge, zur Kontrolle bei der Inbetriebnahme.
+#[derive(Serialize, Debug, Clone)]
+pub struct InputsEvent {
+    pub di1: bool,
+    pub di2: bool,
+    pub di5: bool,
+    pub di6: bool,
 }
 
 #[derive(Serialize, Debug, Clone)]
@@ -32,6 +63,13 @@ pub struct StateEvent {
     pub mountain_to_valley_pulses: u64,
     pub mountain_station_pulses: u64,
     pub valley_station_pulses: u64,
+    pub dwell_berg_pulses: u64,
+    pub pulses_per_meter: u64,
+    pub speed_mps: f64,
+    pub mark_pending: bool,
+    pub deviation_warning: Option<DeviationWarningEvent>,
+    pub virtual_encoder: VirtualEncoderEvent,
+    pub inputs: InputsEvent,
     pub chairs: Vec<ChairEvent>,
 }
 
@@ -72,12 +110,18 @@ impl NamespaceCacheingLogic<ChairliftMachineEvents> for ChairliftMachineNamespac
     }
 }
 
-#[derive(Deserialize, Serialize)]
+#[derive(Deserialize, Serialize, Debug, PartialEq)]
 pub enum Mutation {
-    /// Manually mark the next waiting chair as having left the station and
-    /// attach it to the rope at the current rope position. Stands in for a real
-    /// departure sensor, which this installation doesn't have (yet).
+    /// Testknopf „Abfahrt auslösen“: wirkt wie eine Flanke an DI5.
     Departure,
+    /// Testknopf „Markiertaste“: wirkt wie eine Flanke an DI2.
+    MarkKey,
+    /// Markierung eines Sessels per Mausklick setzen oder entfernen.
+    SetMarked { id: u16, marked: bool },
+    /// Virtuellen Impulsgeber ein- oder ausschalten.
+    SetVirtualEncoder { enabled: bool },
+    /// Geschwindigkeit des virtuellen Impulsgebers in m/s (0 bis 5).
+    SetVirtualEncoderSpeed { speed_mps: f64 },
 }
 
 impl MachineApi for ChairliftMachine {
@@ -113,6 +157,14 @@ impl MachineApi for ChairliftMachine {
             Mutation::Departure => {
                 self.departure();
             }
+            Mutation::MarkKey => self.press_mark_key(),
+            Mutation::SetMarked { id, marked } => {
+                self.tracker.set_marked(id, marked);
+            }
+            Mutation::SetVirtualEncoder { enabled } => self.virtual_encoder.set_enabled(enabled),
+            Mutation::SetVirtualEncoderSpeed { speed_mps } => {
+                self.virtual_encoder.set_speed_mps(speed_mps);
+            }
         }
         self.emit_state();
         Ok(())
@@ -120,5 +172,43 @@ impl MachineApi for ChairliftMachine {
 
     fn api_event_namespace(&mut self) -> Option<Namespace> {
         self.namespace.namespace.clone()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn mutations_parse_from_frontend_json() {
+        assert_eq!(
+            serde_json::from_value::<Mutation>(json!("Departure")).unwrap(),
+            Mutation::Departure
+        );
+        assert_eq!(
+            serde_json::from_value::<Mutation>(json!("MarkKey")).unwrap(),
+            Mutation::MarkKey
+        );
+        assert_eq!(
+            serde_json::from_value::<Mutation>(json!({"SetMarked": {"id": 7, "marked": true}}))
+                .unwrap(),
+            Mutation::SetMarked {
+                id: 7,
+                marked: true
+            }
+        );
+        assert_eq!(
+            serde_json::from_value::<Mutation>(json!({"SetVirtualEncoder": {"enabled": true}}))
+                .unwrap(),
+            Mutation::SetVirtualEncoder { enabled: true }
+        );
+        assert_eq!(
+            serde_json::from_value::<Mutation>(
+                json!({"SetVirtualEncoderSpeed": {"speed_mps": 2.5}})
+            )
+            .unwrap(),
+            Mutation::SetVirtualEncoderSpeed { speed_mps: 2.5 }
+        );
     }
 }

@@ -1,16 +1,44 @@
 import { Page } from "@/components/Page";
 import { ControlCard } from "@/control/ControlCard";
 import { TouchButton } from "@/components/touch/TouchButton";
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { useChairlift } from "./useChairlift";
 import { ChairliftLoop } from "./ChairliftLoop";
 
+/**
+ * Übergangsseite für Schritt 1 (Server-Logik): zeigt den Zustand des Servers
+ * und bietet die Testknöpfe. Die neue Oberfläche nach dem Mockup kommt in
+ * Schritt 3, Testmodus und Passwort in Schritt 2.
+ */
 export function ChairliftControlPage() {
-  const { state, isLoading, departure, isDepartureLoading } = useChairlift();
+  const {
+    state,
+    isLoading,
+    isMutating,
+    departure,
+    pressMarkKey,
+    setVirtualEncoder,
+    setVirtualEncoderSpeed,
+  } = useChairlift();
 
   const chairs = state?.chairs ?? [];
-  const activeChairCount = chairs.filter((c) => c.status !== "NotActive").length;
-  const waitingChairCount = chairs.length - activeChairCount;
+  const visibleCount = chairs.filter(
+    (c) => c.section === "Up" || c.section === "Down",
+  ).length;
+  const count = (section: string) =>
+    chairs.filter((c) => c.section === section).length;
+  const markedCount = chairs.filter((c) => c.marked).length;
+
+  const [speedInput, setSpeedInput] = useState("5.0");
+  const serverSpeed = state?.virtual_encoder.speed_mps;
+  useEffect(() => {
+    if (serverSpeed !== undefined) setSpeedInput(serverSpeed.toFixed(1));
+  }, [serverSpeed]);
+
+  const applySpeed = () => {
+    const value = parseFloat(speedInput.replace(",", "."));
+    if (!isNaN(value)) setVirtualEncoderSpeed(value);
+  };
 
   return (
     <Page>
@@ -23,6 +51,7 @@ export function ChairliftControlPage() {
               mountainToValleyPulses: state.mountain_to_valley_pulses,
               mountainStationPulses: state.mountain_station_pulses,
               valleyStationPulses: state.valley_station_pulses,
+              pulsesPerMeter: state.pulses_per_meter,
             }}
           />
         ) : (
@@ -32,53 +61,108 @@ export function ChairliftControlPage() {
         )}
       </ControlCard>
 
+      {state?.deviation_warning && (
+        <div className="rounded-lg border border-orange-500 bg-orange-500/10 p-3 text-lg font-semibold text-orange-600">
+          Abweichung Sesselposition: Korrigiert
+          <span className="ml-2 text-sm font-normal">
+            {state.deviation_warning.meters === null
+              ? "(kein Sessel in der Nähe)"
+              : `(${state.deviation_warning.meters.toFixed(1)} m)`}
+          </span>
+        </div>
+      )}
+      {state?.mark_pending && (
+        <div className="rounded-lg border border-orange-500 bg-orange-500/10 p-3 text-lg text-orange-600">
+          Nächste Ausfahrt wird markiert
+        </div>
+      )}
+
       <div className="flex flex-wrap gap-6">
         <ControlCard title="Seilstatus">
           <div className="flex flex-col gap-1 text-lg">
-            <span>
-              Position:{" "}
-              <span className="font-mono">
-                {state ? `${state.rope_position_meters.toFixed(1)} m` : "–"}
-              </span>
-            </span>
-            <span>
-              Pulse:{" "}
-              <span className="font-mono">
-                {state ? state.rope_position_pulses : "–"}
-              </span>
-            </span>
-            <span>
-              Sessel auf der Strecke:{" "}
-              <span className="font-mono">{activeChairCount}</span>
-            </span>
-            <span>
-              Wartende Sessel:{" "}
-              <span className="font-mono">{waitingChairCount}</span>
-            </span>
+            <Row
+              label="Geschwindigkeit"
+              value={
+                state
+                  ? `${state.speed_mps.toFixed(1)} m/s${state.virtual_encoder.enabled ? " · virtuell" : ""}`
+                  : "–"
+              }
+            />
+            <Row
+              label="Seilposition"
+              value={state ? `${state.rope_position_meters.toFixed(1)} m` : "–"}
+            />
+            <Row label="Sichtbare Sessel" value={visibleCount} />
+            <Row
+              label="Bergfahrt / Talfahrt"
+              value={`${count("Up")} / ${count("Down")}`}
+            />
+            <Row
+              label="In Bergstation (rechnerisch)"
+              value={count("MountainStation")}
+            />
+            <Row
+              label="Überfällig an Einfahrt Tal"
+              value={count("ValleyStation")}
+            />
+            <Row label="In Talstation" value={count("NotActive")} />
+            <Row label="Markiert" value={markedCount} />
           </div>
         </ControlCard>
 
-        <ControlCard title="Abfahrt (manuell)">
-          <p className="text-muted-foreground text-sm">
-            Kein Abfahrtssensor vorhanden. Löst manuell die Abfahrt des
-            nächsten wartenden Sessels an der aktuellen Seilposition aus.
-          </p>
-          <TouchButton
-            variant="default"
-            icon="lu:CableCar"
-            className="h-16"
-            onClick={() => departure()}
-            disabled={isDepartureLoading || waitingChairCount === 0}
-          >
-            Abfahrt auslösen
-          </TouchButton>
+        <ControlCard title="Eingänge">
+          <div className="flex flex-col gap-1 text-lg">
+            <Input label="DI1 Encoder (Klemme 1)" on={state?.inputs.di1} />
+            <Input label="DI2 Markiertaste (Klemme 2)" on={state?.inputs.di2} />
+            <Input label="DI5 Ausfahrt Tal (Klemme 5)" on={state?.inputs.di5} />
+            <Input label="DI6 Einfahrt Tal (Klemme 6)" on={state?.inputs.di6} />
+          </div>
         </ControlCard>
 
-        <ControlCard title="Legende">
-          <div className="flex flex-col gap-2 text-sm">
-            <LegendEntry color="#16a34a" label="In Talstation" />
-            <LegendEntry color="#2563eb" label="Auf der Strecke" />
-            <LegendEntry color="#ea580c" label="In Bergstation" />
+        <ControlCard title="Test">
+          <div className="flex flex-col gap-3">
+            <TouchButton
+              variant={state?.virtual_encoder.enabled ? "default" : "outline"}
+              icon="lu:Gauge"
+              className="h-14"
+              onClick={() =>
+                setVirtualEncoder(!(state?.virtual_encoder.enabled ?? false))
+              }
+              disabled={!state || isMutating}
+            >
+              {state?.virtual_encoder.enabled
+                ? "Impulsgeber: Aus"
+                : "Impulsgeber: Ein"}
+            </TouchButton>
+            <label className="flex items-center gap-2 text-sm">
+              Geschwindigkeit
+              <input
+                className="w-20 rounded border px-2 py-1 text-right font-mono"
+                value={speedInput}
+                onChange={(e) => setSpeedInput(e.target.value)}
+                onBlur={applySpeed}
+                onKeyDown={(e) => e.key === "Enter" && applySpeed()}
+              />
+              m/s (0–5)
+            </label>
+            <TouchButton
+              variant="default"
+              icon="lu:CableCar"
+              className="h-14"
+              onClick={() => departure()}
+              disabled={!state || isMutating}
+            >
+              Abfahrt auslösen
+            </TouchButton>
+            <TouchButton
+              variant="outline"
+              icon="lu:Flag"
+              className="h-14"
+              onClick={() => pressMarkKey()}
+              disabled={!state || isMutating}
+            >
+              Markiertaste
+            </TouchButton>
           </div>
         </ControlCard>
       </div>
@@ -86,12 +170,20 @@ export function ChairliftControlPage() {
   );
 }
 
-function LegendEntry({ color, label }: { color: string; label: string }) {
+function Row({ label, value }: { label: string; value: React.ReactNode }) {
+  return (
+    <span>
+      {label}: <span className="font-mono">{value}</span>
+    </span>
+  );
+}
+
+function Input({ label, on }: { label: string; on: boolean | undefined }) {
   return (
     <div className="flex items-center gap-2">
       <span
         className="inline-block size-3 rounded-full"
-        style={{ backgroundColor: color }}
+        style={{ backgroundColor: on ? "#16a34a" : "#9ca3af" }}
       />
       <span>{label}</span>
     </div>

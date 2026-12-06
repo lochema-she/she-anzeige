@@ -1,0 +1,308 @@
+//! Hardware-unabhängige Signalverarbeitung: Entprellung der Sensoreingänge,
+//! virtueller Impulsgeber und Geschwindigkeitsmessung. Alles mit explizit
+//! übergebenen Zeitpunkten, damit es ohne Hardware testbar ist.
+
+use std::collections::VecDeque;
+use std::time::{Duration, Instant};
+
+/// Entprellter Digitaleingang mit Erkennung der steigenden Flanke.
+///
+/// Ein neuer Pegel gilt erst, wenn er `stable_for` lang unverändert anliegt.
+/// Für die induktiven Näherungsschalter (DI5, DI6) und die Markiertaste (DI2).
+/// Nicht für den Encoder (DI1), der bis ~145 Hz schnell ist.
+#[derive(Debug, Clone)]
+pub struct DebouncedInput {
+    stable: bool,
+    candidate: bool,
+    candidate_since: Option<Instant>,
+    stable_for: Duration,
+}
+
+impl DebouncedInput {
+    pub const DEFAULT_STABLE_FOR: Duration = Duration::from_millis(20);
+
+    pub fn new(stable_for: Duration) -> Self {
+        Self {
+            stable: false,
+            candidate: false,
+            candidate_since: None,
+            stable_for,
+        }
+    }
+
+    pub fn level(&self) -> bool {
+        self.stable
+    }
+
+    /// Neuen Rohwert übernehmen. Gibt `true` zurück, wenn der entprellte Pegel
+    /// gerade von LO auf HI gewechselt hat.
+    pub fn update(&mut self, raw: bool, now: Instant) -> bool {
+        if raw == self.stable {
+            self.candidate = raw;
+            self.candidate_since = None;
+            return false;
+        }
+
+        if raw != self.candidate || self.candidate_since.is_none() {
+            self.candidate = raw;
+            self.candidate_since = Some(now);
+        }
+
+        let since = self.candidate_since.unwrap_or(now);
+        if now.duration_since(since) >= self.stable_for {
+            self.stable = raw;
+            self.candidate_since = None;
+            return raw;
+        }
+        false
+    }
+}
+
+impl Default for DebouncedInput {
+    fn default() -> Self {
+        Self::new(Self::DEFAULT_STABLE_FOR)
+    }
+}
+
+/// Virtueller Impulsgeber für Tests: erzeugt Encoder-Impulse wie DI1 mit einer
+/// einstellbaren Seilgeschwindigkeit. Simuliert nur den Encoder, nicht DI5/DI6.
+#[derive(Debug, Clone)]
+pub struct VirtualEncoder {
+    enabled: bool,
+    speed_mps: f64,
+    last_tick: Option<Instant>,
+    /// Bruchteil eines Impulses, der beim letzten Aufruf übrig blieb.
+    fraction: f64,
+}
+
+impl VirtualEncoder {
+    pub const DEFAULT_SPEED_MPS: f64 = 5.0;
+    pub const MAX_SPEED_MPS: f64 = 5.0;
+    /// Längere Pausen der Regelschleife nicht nachholen, damit die Sessel nach
+    /// einem Hänger nicht springen.
+    const MAX_STEP: Duration = Duration::from_millis(500);
+
+    pub fn new() -> Self {
+        Self {
+            enabled: false,
+            speed_mps: Self::DEFAULT_SPEED_MPS,
+            last_tick: None,
+            fraction: 0.0,
+        }
+    }
+
+    pub fn enabled(&self) -> bool {
+        self.enabled
+    }
+
+    pub fn speed_mps(&self) -> f64 {
+        self.speed_mps
+    }
+
+    pub fn set_enabled(&mut self, enabled: bool) {
+        if enabled != self.enabled {
+            self.last_tick = None;
+            self.fraction = 0.0;
+        }
+        self.enabled = enabled;
+    }
+
+    /// Setzt die Geschwindigkeit, begrenzt auf 0 bis 5 m/s.
+    pub fn set_speed_mps(&mut self, speed_mps: f64) {
+        self.speed_mps = if speed_mps.is_finite() {
+            speed_mps.clamp(0.0, Self::MAX_SPEED_MPS)
+        } else {
+            0.0
+        };
+    }
+
+    /// Gibt die Anzahl Impulse zurück, die seit dem letzten Aufruf fällig sind.
+    pub fn tick(&mut self, now: Instant, pulses_per_meter: u64) -> u64 {
+        if !self.enabled {
+            self.last_tick = None;
+            return 0;
+        }
+        let Some(last) = self.last_tick.replace(now) else {
+            return 0;
+        };
+        let dt = now.duration_since(last).min(Self::MAX_STEP);
+        let exact = self.speed_mps * pulses_per_meter as f64 * dt.as_secs_f64() + self.fraction;
+        // Kleiner Zuschlag gegen Rundungsfehler (z. B. 144.99999999 statt 145).
+        let whole = (exact + 1e-9).floor();
+        self.fraction = (exact - whole).max(0.0);
+        whole as u64
+    }
+}
+
+impl Default for VirtualEncoder {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+/// Seilgeschwindigkeit aus der Impulsrate, geglättet über ~1 s
+/// (gleitender Mittelwert über 4 Fenster à 250 ms).
+#[derive(Debug, Clone)]
+pub struct SpeedEstimator {
+    window_start: Option<(Instant, u64)>,
+    rates: VecDeque<f64>,
+    speed_mps: f64,
+}
+
+impl SpeedEstimator {
+    const WINDOW: Duration = Duration::from_millis(250);
+    const WINDOWS: usize = 4;
+
+    pub fn new() -> Self {
+        Self {
+            window_start: None,
+            rates: VecDeque::with_capacity(Self::WINDOWS),
+            speed_mps: 0.0,
+        }
+    }
+
+    pub fn speed_mps(&self) -> f64 {
+        self.speed_mps
+    }
+
+    /// `total_pulses` ist der fortlaufende Impulszähler (nie zurückgesetzt).
+    pub fn update(&mut self, now: Instant, total_pulses: u64, pulses_per_meter: u64) {
+        let Some((start, start_pulses)) = self.window_start else {
+            self.window_start = Some((now, total_pulses));
+            return;
+        };
+        let elapsed = now.duration_since(start);
+        if elapsed < Self::WINDOW {
+            return;
+        }
+        let pulses = total_pulses.saturating_sub(start_pulses) as f64;
+        let rate = pulses / elapsed.as_secs_f64();
+        if self.rates.len() == Self::WINDOWS {
+            self.rates.pop_front();
+        }
+        self.rates.push_back(rate);
+        let avg = self.rates.iter().sum::<f64>() / self.rates.len() as f64;
+        self.speed_mps = if pulses_per_meter > 0 {
+            avg / pulses_per_meter as f64
+        } else {
+            0.0
+        };
+        self.window_start = Some((now, total_pulses));
+    }
+}
+
+impl Default for SpeedEstimator {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn ms(n: u64) -> Duration {
+        Duration::from_millis(n)
+    }
+
+    #[test]
+    fn debounce_reports_rising_edge_after_stable_time() {
+        let t0 = Instant::now();
+        let mut input = DebouncedInput::new(ms(20));
+
+        assert!(!input.update(true, t0));
+        assert!(!input.update(true, t0 + ms(10)));
+        assert!(input.update(true, t0 + ms(20)));
+        assert!(input.level());
+        // Pegel bleibt HI: keine weitere Flanke.
+        assert!(!input.update(true, t0 + ms(100)));
+    }
+
+    #[test]
+    fn debounce_ignores_short_spikes() {
+        let t0 = Instant::now();
+        let mut input = DebouncedInput::new(ms(20));
+
+        assert!(!input.update(true, t0));
+        assert!(!input.update(false, t0 + ms(5)));
+        assert!(!input.update(true, t0 + ms(10)));
+        assert!(!input.update(true, t0 + ms(25)));
+        assert!(input.update(true, t0 + ms(30)));
+    }
+
+    #[test]
+    fn debounce_counts_each_new_activation() {
+        let t0 = Instant::now();
+        let mut input = DebouncedInput::new(ms(20));
+        let mut edges = 0;
+        for cycle in 0..3u64 {
+            let base = t0 + ms(cycle * 200);
+            input.update(true, base);
+            if input.update(true, base + ms(25)) {
+                edges += 1;
+            }
+            input.update(false, base + ms(100));
+            input.update(false, base + ms(125));
+        }
+        assert_eq!(edges, 3);
+    }
+
+    #[test]
+    fn virtual_encoder_produces_pulses_at_set_speed() {
+        let t0 = Instant::now();
+        let mut enc = VirtualEncoder::new();
+        assert_eq!(enc.speed_mps(), 5.0);
+        enc.set_enabled(true);
+
+        let mut total = enc.tick(t0, 29);
+        for i in 1..=100u64 {
+            total += enc.tick(t0 + ms(i * 10), 29);
+        }
+        // 1 s bei 5 m/s und 29 Impulsen/m = 145 Impulse
+        assert_eq!(total, 145);
+    }
+
+    #[test]
+    fn virtual_encoder_is_silent_when_disabled() {
+        let t0 = Instant::now();
+        let mut enc = VirtualEncoder::new();
+        enc.tick(t0, 29);
+        assert_eq!(enc.tick(t0 + ms(1000), 29), 0);
+    }
+
+    #[test]
+    fn virtual_encoder_clamps_speed() {
+        let mut enc = VirtualEncoder::new();
+        enc.set_speed_mps(12.0);
+        assert_eq!(enc.speed_mps(), 5.0);
+        enc.set_speed_mps(-1.0);
+        assert_eq!(enc.speed_mps(), 0.0);
+        enc.set_speed_mps(f64::NAN);
+        assert_eq!(enc.speed_mps(), 0.0);
+    }
+
+    #[test]
+    fn speed_estimator_measures_rope_speed() {
+        let t0 = Instant::now();
+        let mut speed = SpeedEstimator::new();
+        let mut pulses = 0;
+        speed.update(t0, pulses, 29);
+        for i in 1..=8u64 {
+            pulses += 29; // 29 Impulse pro 250 ms = 4 m/s
+            speed.update(t0 + ms(i * 250), pulses, 29);
+        }
+        assert!((speed.speed_mps() - 4.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn speed_estimator_drops_to_zero_when_rope_stops() {
+        let t0 = Instant::now();
+        let mut speed = SpeedEstimator::new();
+        speed.update(t0, 0, 29);
+        speed.update(t0 + ms(250), 36, 29);
+        for i in 2..=6u64 {
+            speed.update(t0 + ms(i * 250), 36, 29);
+        }
+        assert_eq!(speed.speed_mps(), 0.0);
+    }
+}

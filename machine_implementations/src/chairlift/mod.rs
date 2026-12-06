@@ -13,6 +13,8 @@ pub mod chair;
 pub mod config;
 pub mod new;
 pub mod position;
+pub mod signals;
+pub mod tracker;
 
 pub struct ChairliftMachine {
     pub machine_identification_unique: MachineIdentificationUnique,
@@ -20,19 +22,31 @@ pub struct ChairliftMachine {
     sender: Sender<MachineMessage>,
     receiver: Receiver<MachineMessage>,
 
-    /// WAGO 750-354 bus coupler carrying the 750-430 DI module the encoder is wired to.
+    /// WAGO 750-354 bus coupler carrying the 750-430 DI module (DI1, DI2, DI5, DI6).
     wago_750_354: Rc<RefCell<Wago750_354>>,
     /// Last sampled encoder input value, used for software rising-edge detection.
     last_encoder_input: bool,
+    /// DI5: Näherungsschalter Ausfahrt Talstation.
+    valley_exit_input: signals::DebouncedInput,
+    /// DI2: Markiertaste.
+    mark_key_input: signals::DebouncedInput,
+    /// DI6: Näherungsschalter Einfahrt Talstation.
+    valley_entry_input: signals::DebouncedInput,
+
+    /// Virtueller Impulsgeber für Tests. Solange er läuft, wird DI1 ignoriert.
+    virtual_encoder: signals::VirtualEncoder,
+    speed: signals::SpeedEstimator,
 
     namespace: api::ChairliftMachineNamespace,
     last_state_emit: Instant,
 
-    config: config::ChairliftConfig,
-    pub rope_position: position::RopePosition,
-    pub chairs: Vec<chair::Chair>,
+    pub tracker: tracker::ChairTracker,
 }
 
+/// Activates the first inactive chair. Superseded by
+/// [`tracker::ChairTracker::departure`], which takes the chairs in a circle;
+/// kept for the original tests.
+#[cfg_attr(not(test), allow(dead_code))]
 fn activate_next_chair(
     chairs: &mut [chair::Chair],
     position: position::RopePosition,
@@ -53,64 +67,109 @@ impl ChairliftMachine {
     };
 
     pub fn chair(&self, id: u16) -> Option<&chair::Chair> {
-        self.chairs.iter().find(|chair| chair.id == id)
-    }
-
-    pub fn chair_mut(&mut self, id: u16) -> Option<&mut chair::Chair> {
-        self.chairs.iter_mut().find(|chair| chair.id == id)
+        self.tracker.chair(id)
     }
 
     pub fn chair_count(&self) -> usize {
-        self.chairs.len()
+        self.tracker.chairs().len()
     }
 
+    /// Ein echter Encoder-Impuls (DI1). Ignoriert, solange der virtuelle
+    /// Impulsgeber läuft, damit sich die beiden nicht addieren.
     pub fn process_encoder_pulse(&mut self) {
-        self.rope_position.add_one_pulse();
+        if !self.virtual_encoder.enabled() {
+            self.tracker.add_pulses(1);
+        }
     }
 
     pub fn chair_position(&self, id: u16) -> Option<u64> {
-        let chair = self.chair(id)?;
+        self.tracker.traveled(id)
+    }
 
-        if !chair.is_active() {
-            return None;
+    /// Ausfahrt Talstation (DI5 oder Testknopf).
+    pub fn departure(&mut self) -> u16 {
+        let id = self.tracker.departure();
+        tracing::debug!("Chairlift: Sessel {id} fährt aus der Talstation aus");
+        id
+    }
+
+    /// Einfahrt Talstation (DI6).
+    pub fn valley_entry(&mut self) -> tracker::ValleyEntry {
+        let result = self.tracker.valley_entry();
+        match result {
+            tracker::ValleyEntry::Corrected {
+                id,
+                deviation_pulses,
+            } => tracing::warn!(
+                "Chairlift: Abweichung Sesselposition bei Einfahrt Talstation: Sessel {id}, {deviation_pulses} Impulse, korrigiert"
+            ),
+            tracker::ValleyEntry::NoChairNearby => tracing::warn!(
+                "Chairlift: Einfahrt Talstation, aber rechnerisch kein Sessel in der Nähe"
+            ),
+            other => tracing::debug!("Chairlift: Einfahrt Talstation: {other:?}"),
         }
-
-        Some(chair.position(self.rope_position))
+        result
     }
 
-    pub fn activate_next_chair(&mut self) -> Option<u16> {
-        activate_next_chair(&mut self.chairs, self.rope_position)
-    }
-
-    pub fn departure(&mut self) -> Option<u16> {
-        self.activate_next_chair()
+    /// Markiertaste (DI2 oder Testknopf).
+    pub fn press_mark_key(&mut self) {
+        self.tracker.press_mark_key();
     }
 
     pub fn get_state(&self) -> api::StateEvent {
-        let pulses_per_meter = self.config.pulses_per_meter;
+        let config = self.tracker.config();
+        let pulses_per_meter = config.pulses_per_meter;
+        let rope_position = self.tracker.rope_position();
+        let total = self.tracker.total_pulses();
 
         api::StateEvent {
-            rope_position_pulses: self.rope_position.pulses(),
-            rope_length_pulses: self.rope_position.rope_length_pulses(),
-            rope_position_meters: self.rope_position.meters(pulses_per_meter),
-            valley_to_mountain_pulses: self.config.valley_to_mountain_pulses,
-            mountain_to_valley_pulses: self.config.mountain_to_valley_pulses,
-            mountain_station_pulses: self.config.mountain_station_pulses,
-            valley_station_pulses: self.config.valley_station_pulses,
+            rope_position_pulses: rope_position.pulses(),
+            rope_length_pulses: rope_position.rope_length_pulses(),
+            rope_position_meters: rope_position.meters(pulses_per_meter),
+            valley_to_mountain_pulses: config.valley_to_mountain_pulses,
+            mountain_to_valley_pulses: config.mountain_to_valley_pulses,
+            mountain_station_pulses: config.mountain_station_pulses,
+            valley_station_pulses: config.valley_station_pulses,
+            dwell_berg_pulses: config.dwell_berg_pulses(),
+            pulses_per_meter,
+            speed_mps: self.speed.speed_mps(),
+            mark_pending: self.tracker.mark_pending(),
+            deviation_warning: self.tracker.deviation_warning().map(|warning| {
+                api::DeviationWarningEvent {
+                    meters: warning
+                        .deviation_pulses
+                        .map(|p| p as f64 / pulses_per_meter as f64),
+                }
+            }),
+            virtual_encoder: api::VirtualEncoderEvent {
+                enabled: self.virtual_encoder.enabled(),
+                speed_mps: self.virtual_encoder.speed_mps(),
+            },
+            inputs: api::InputsEvent {
+                di1: self.last_encoder_input,
+                di5: self.valley_exit_input.level(),
+                di2: self.mark_key_input.level(),
+                di6: self.valley_entry_input.level(),
+            },
             chairs: self
-                .chairs
+                .tracker
+                .chairs()
                 .iter()
                 .map(|chair| {
-                    let position_pulses = if chair.is_active() {
-                        chair.position(self.rope_position)
-                    } else {
-                        0
-                    };
+                    let position_pulses = chair.traveled(total).unwrap_or(0);
+                    let section = self.tracker.section(chair);
                     api::ChairEvent {
                         id: chair.id,
-                        status: chair.display_status(self.rope_position, &self.config),
+                        status: chair.state,
+                        section,
                         position_pulses,
                         position_meters: position_pulses as f64 / pulses_per_meter as f64,
+                        meter: if chair.is_active() {
+                            config.scale_meters(position_pulses)
+                        } else {
+                            0.0
+                        },
+                        marked: chair.marked,
                     }
                 })
                 .collect(),
