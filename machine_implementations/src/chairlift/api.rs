@@ -48,8 +48,8 @@ pub struct VirtualEncoderEvent {
 pub struct InputsEvent {
     pub di1: bool,
     pub di2: bool,
-    pub di5: bool,
-    pub di6: bool,
+    pub di3: bool,
+    pub di4: bool,
 }
 
 #[derive(Serialize, Debug, Clone)]
@@ -112,9 +112,9 @@ impl NamespaceCacheingLogic<ChairliftMachineEvents> for ChairliftMachineNamespac
 
 #[derive(Deserialize, Serialize, Debug, PartialEq)]
 pub enum Mutation {
-    /// Testknopf „Abfahrt auslösen“: wirkt wie eine Flanke an DI5.
+    /// Testknopf „Abfahrt auslösen“: wirkt wie eine Flanke an DI2.
     Departure,
-    /// Testknopf „Markiertaste“: wirkt wie eine Flanke an DI2.
+    /// Testknopf „Markiertaste“: wirkt wie eine Flanke an DI3.
     MarkKey,
     /// Markierung eines Sessels per Mausklick setzen oder entfernen.
     SetMarked { id: u16, marked: bool },

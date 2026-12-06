@@ -112,10 +112,10 @@ export function ChairliftControlPage() {
 
         <ControlCard title="Eingänge">
           <div className="flex flex-col gap-1 text-lg">
-            <Input label="DI1 Encoder (Klemme 1)" on={state?.inputs.di1} />
-            <Input label="DI2 Markiertaste (Klemme 2)" on={state?.inputs.di2} />
-            <Input label="DI5 Ausfahrt Tal (Klemme 5)" on={state?.inputs.di5} />
-            <Input label="DI6 Einfahrt Tal (Klemme 6)" on={state?.inputs.di6} />
+            <Input label="DI1 Encoder" on={state?.inputs.di1} />
+            <Input label="DI2 Ausfahrt Tal" on={state?.inputs.di2} />
+            <Input label="DI3 Markiertaste" on={state?.inputs.di3} />
+            <Input label="DI4 Einfahrt Tal" on={state?.inputs.di4} />
           </div>
         </ControlCard>
 

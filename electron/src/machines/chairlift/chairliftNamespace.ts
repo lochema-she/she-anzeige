@@ -64,8 +64,8 @@ export const stateEventSchema = eventSchema(
     inputs: z.object({
       di1: z.boolean(),
       di2: z.boolean(),
-      di5: z.boolean(),
-      di6: z.boolean(),
+      di3: z.boolean(),
+      di4: z.boolean(),
     }),
     chairs: z.array(chairEventSchema),
   }),
