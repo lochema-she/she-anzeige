@@ -25,10 +25,11 @@ impl ChairliftMachine {
     const MARK_KEY_PORT: usize = 4; // DI3 Markiertaste, KL3
     const VALLEY_ENTRY_PORT: usize = 6; // DI4 Einfahrt Talstation, KL4
 
-    /// Ausgänge auf der 750-501 (laut Nutzer: Ausgang 1 = Klemme 1, Ausgang 2 = Klemme 2).
-    /// Noch an der Maschine zu prüfen, z. B. mit den Testknöpfen „Ausgang 1/2 testen“.
-    const MOUNTAIN_OUTPUT_PORT: usize = 0; // DO1 Bergstation, KL1
-    const VALLEY_OUTPUT_PORT: usize = 1; // DO2 Talstation, KL2
+    /// Ausgänge auf der 750-501. Verdrahtung: Ausgang 1 zwischen Klemme 1 und 2,
+    /// Ausgang 2 zwischen Klemme 5 und 6. Am 06.12.2026 an der Maschine geprüft
+    /// (Testknöpfe „Ausgang 1/2 testen“).
+    const MOUNTAIN_OUTPUT_PORT: usize = 0; // DO1 Bergstation, Klemme 1–2
+    const VALLEY_OUTPUT_PORT: usize = 1; // DO2 Talstation, Klemme 5–6
 
     /// Schreibt DO1/DO2 auf die erste 750-501 am Koppler.
     fn write_outputs(&mut self, now: Instant) {

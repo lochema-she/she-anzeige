@@ -166,10 +166,13 @@ export function ChairliftControlPage() {
         <ControlCard title="Ausgänge">
           <div className="flex flex-col gap-1 text-lg">
             <Input
-              label="KL1 / Ausgang 1 Bergstation"
+              label="KL1–2 / Ausgang 1 Bergstation"
               on={state?.outputs.do1}
             />
-            <Input label="KL2 / Ausgang 2 Talstation" on={state?.outputs.do2} />
+            <Input
+              label="KL5–6 / Ausgang 2 Talstation"
+              on={state?.outputs.do2}
+            />
           </div>
         </ControlCard>
 

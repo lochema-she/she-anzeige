@@ -44,10 +44,11 @@ Bei Arbeiten an der Chairlift-Oberfläche oder -Logik zuerst `docs/chairlift-ui/
 | DI2 | 750-430, Klemme 2 | Näherungsschalter Talstation Ausfahrt: Sessel fährt aus, Position auf 0 |
 | DI3 | 750-430, Klemme 3 | Markiertaste: nächsten aus der Talstation ausfahrenden Sessel markieren |
 | DI4 | 750-430, Klemme 4 | Näherungsschalter Talstation Einfahrt: Sessel fährt ein, wird ausgeblendet |
-| DO1 | 750-501, Klemme 1 | Impuls, wenn ein markierter Sessel die Bergstation erreicht (Vorlauf und Länge einstellbar) |
-| DO2 | 750-501, Klemme 2 | Impuls, wenn ein markierter Sessel die Talstation erreicht (Vorlauf und Länge einstellbar) |
+| DO1 | 750-501, Klemme 1–2 | Impuls, wenn ein markierter Sessel die Bergstation erreicht (Vorlauf und Länge einstellbar) |
+| DO2 | 750-501, Klemme 5–6 | Impuls, wenn ein markierter Sessel die Talstation erreicht (Vorlauf und Länge einstellbar) |
 
 Die DI-Nummern sind die Klemmen 1 bis 4 der 750-430 (KL1 = DI1 … KL4 = DI4), die Klemmen 5 bis 8 sind frei.
+Ausgang 1 wird zwischen Klemme 1 und 2 der 750-501 angeklemmt, Ausgang 2 zwischen Klemme 5 und 6.
 Im Programm ist der Index im Prozessabbild nicht gleich der Klemmennummer, siehe `act.rs`.
 
 ## Arbeitsweise
