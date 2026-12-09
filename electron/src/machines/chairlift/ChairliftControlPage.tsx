@@ -234,7 +234,7 @@ export function ChairliftControlPage() {
               </div>
             </div>
             <div className="cl-diag-col">
-              <span className="cl-diag-title">Ausgänge (750-501)</span>
+              <span className="cl-diag-title">Ausgänge (750-517)</span>
               <Led
                 on={state.outputs.do1}
                 label="KL1–2 / Ausgang 1 Bergstation"
