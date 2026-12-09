@@ -25,13 +25,17 @@ impl ChairliftMachine {
     const MARK_KEY_PORT: usize = 4; // DI3 Markiertaste, KL3
     const VALLEY_ENTRY_PORT: usize = 6; // DI4 Einfahrt Talstation, KL4
 
-    /// Ausgänge auf der 750-501. Verdrahtung: Ausgang 1 zwischen Klemme 1 und 2,
+    /// Ausgänge auf der WAGO 750-517 (2 Relais, Wechsler). Der Koppler meldet sie
+    /// mit derselben Kennung wie eine 750-501 (0x80000022 = 2 digitale Ausgänge),
+    /// darum wird sie über den Treiber `Wago750_501` angesprochen. Prozessabbild:
+    /// Bit 0 = Relais 1, Bit 1 = Relais 2.
+    /// Verdrahtung: Ausgang 1 zwischen Klemme 1 und 2,
     /// Ausgang 2 zwischen Klemme 5 und 6. Am 06.12.2026 an der Maschine geprüft
     /// (Testknöpfe „Ausgang 1/2 testen“).
     const MOUNTAIN_OUTPUT_PORT: usize = 0; // DO1 Bergstation, Klemme 1–2
     const VALLEY_OUTPUT_PORT: usize = 1; // DO2 Talstation, Klemme 5–6
 
-    /// Schreibt DO1/DO2 auf die erste 750-501 am Koppler.
+    /// Schreibt DO1/DO2 auf das erste 2-Kanal-Ausgangsmodul (750-517) am Koppler.
     fn write_outputs(&mut self, now: Instant) {
         let levels = [self.outputs[0].is_on(now), self.outputs[1].is_on(now)];
         self.output_levels = levels;
