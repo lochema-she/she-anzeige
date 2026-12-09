@@ -16,6 +16,7 @@ import {
   visibleChairs,
 } from "./chairliftLayout";
 import "./chairlift.css";
+import logoWeiss from "@/assets/ml-technik-logo-weiss.svg";
 
 /** Höhe der Seillinien im Streckenbild (px), passend zu chairlift.css */
 const LANE_Y = { Down: 100, Up: 220 } as const;
@@ -63,6 +64,7 @@ export function ChairliftControlPage() {
     <div className="cl-screen">
       <div className="cl-header">
         <div>
+          <img className="cl-logo" src={logoWeiss} alt="ML Technik" />
           <div className="cl-eyebrow">
             Sesselbahn Horneggli · Talstation
             {testMode && <span className="cl-testbadge">Testmodus</span>}
