@@ -11,6 +11,8 @@ import { Fragment, useEffect } from "react";
 import React from "react";
 import { Icon, IconName } from "./Icon";
 import { useMainNamespace } from "@/client/mainNamespace";
+import { useFullscreenStore } from "@/stores/fullscreenStore";
+import logo from "@/assets/ml-technik-logo.svg";
 
 type SidebarItemContent = {
   link: string;
@@ -67,6 +69,8 @@ export function SidebarLayout() {
   const routerState = useRouterState();
   const { machines: machinesEvent } = useMainNamespace();
   const [contentWidth, setContentWidth] = React.useState<number>(0);
+  // Im Vollbild wird die Maschinenliste links (inkl. Setup) ausgeblendet
+  const isFullscreen = useFullscreenStore((s) => s.isFullscreen);
 
   // Machine connection guard: redirect to setup if selected machine disconnects
   useEffect(() => {
@@ -148,19 +152,21 @@ export function SidebarLayout() {
 
   return (
     <SidebarlessWidthContext.Provider value={contentWidth}>
-      <div className="fixed flex h-full w-48 flex-col bg-neutral-200">
-        <div className="flex h-18 flex-col items-center justify-center gap-0 pt-2">
-          <div className="font-qitech line-clamp-none text-3xl">QITECH</div>
+      {!isFullscreen && (
+        <div className="fixed flex h-full w-48 flex-col bg-neutral-200">
+          <div className="flex h-18 flex-col items-center justify-center gap-0 pt-2">
+            <img src={logo} alt="ML Technik" className="w-40" />
+          </div>
+          <div className="flex flex-col gap-2">
+            {items.map((item, index) => (
+              <Fragment key={item.link}>
+                <SidebarItem {...item} isFirst={index === 0} />
+              </Fragment>
+            ))}
+          </div>
         </div>
-        <div className="flex flex-col gap-2">
-          {items.map((item, index) => (
-            <Fragment key={item.link}>
-              <SidebarItem {...item} isFirst={index === 0} />
-            </Fragment>
-          ))}
-        </div>
-      </div>
-      <div className="ml-48" ref={outletRef}>
+      )}
+      <div className={isFullscreen ? "" : "ml-48"} ref={outletRef}>
         <Outlet />
       </div>
     </SidebarlessWidthContext.Provider>
