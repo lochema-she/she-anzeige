@@ -8,6 +8,7 @@ import {
   OutputEvent,
   chairDialog,
   chairLabel,
+  formatDecimal,
   formatSpeed,
   laneLengths,
   markedCount,
@@ -37,10 +38,13 @@ export function ChairliftControlPage() {
     setMarked,
     setVirtualEncoder,
     testOutput,
+    resetRopeMeterCounter,
   } = useChairlift();
   const { serial } = chairlift1SerialRoute.useParams();
   const testMode = state?.test_mode ?? false;
   const virtualOn = state?.virtual_encoder.enabled ?? false;
+  const screenMarkKey = state?.settings.screen_mark_key ?? false;
+  const markKeyClass = "cl-btn" + (state?.mark_pending ? " cl-on" : "");
 
   const lengths = state
     ? laneLengths(
@@ -202,8 +206,21 @@ export function ChairliftControlPage() {
               </button>
               <button
                 type="button"
-                className="cl-btn"
+                className={markKeyClass}
                 title="wie DI3"
+                disabled={!state || isMutating}
+                onClick={() => pressMarkKey()}
+              >
+                Markiertaste
+              </button>
+            </div>
+          )}
+          {!testMode && screenMarkKey && (
+            <div className="cl-test">
+              <button
+                type="button"
+                className={markKeyClass + " cl-big"}
+                title="wie die Markiertaste (DI3): markiert den nächsten ausfahrenden Sessel"
                 disabled={!state || isMutating}
                 onClick={() => pressMarkKey()}
               >
@@ -217,6 +234,30 @@ export function ChairliftControlPage() {
       {testMode && state && (
         <div className="cl-panel">
           <div className="cl-diag">
+            <div className="cl-diag-col">
+              <span className="cl-diag-title">Seilmeterzähler</span>
+              <span className="cl-counter">
+                <span className="cl-counter-value">
+                  {formatDecimal(state.rope_meter_counter.meters, 1)}
+                </span>
+                <span className="cl-speed-unit">m</span>
+              </span>
+              <span className="cl-muted">
+                {state.rope_meter_counter.pulses.toLocaleString("de-CH")}{" "}
+                Impulse
+              </span>
+              <div className="cl-test">
+                <button
+                  type="button"
+                  className="cl-btn"
+                  title="Zähler auf 0 stellen"
+                  disabled={isMutating}
+                  onClick={() => resetRopeMeterCounter()}
+                >
+                  Zurücksetzen
+                </button>
+              </div>
+            </div>
             <div className="cl-diag-col">
               <span className="cl-diag-title">Eingänge (750-430)</span>
               <Led on={state.inputs.di1} label="KL1 / DI1 Encoder" />

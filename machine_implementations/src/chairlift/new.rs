@@ -8,7 +8,9 @@ use super::ChairliftMachine;
 use super::api::ChairliftMachineNamespace;
 use super::config::ChairliftConfig;
 use super::settings::ChairliftSettings;
-use super::signals::{DebouncedInput, PulseOutput, SettingsLock, SpeedEstimator, VirtualEncoder};
+use super::signals::{
+    DebouncedInput, PulseOutput, RopeMeterCounter, SettingsLock, SpeedEstimator, VirtualEncoder,
+};
 use super::tracker::ChairTracker;
 
 #[cfg_attr(not(test), allow(dead_code))]
@@ -56,6 +58,7 @@ impl MachineNew for ChairliftMachine {
             valley_entry_input: DebouncedInput::default(),
             virtual_encoder: VirtualEncoder::new(),
             speed: SpeedEstimator::new(),
+            rope_meter_counter: RopeMeterCounter::default(),
             namespace: ChairliftMachineNamespace { namespace: None },
             last_state_emit: std::time::Instant::now(),
             tracker: ChairTracker::new(settings.to_config()),

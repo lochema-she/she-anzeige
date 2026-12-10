@@ -269,8 +269,9 @@ function SettingsFormView({
             <p>
               Zeigt in der Anzeige die Testknöpfe „Impulsgeber“, „Abfahrt
               auslösen“ und „Markiertaste“, die Diagnose der Ein- und Ausgänge
-              sowie einen Hinweis bei jedem Ausgangsimpuls. Im Normalbetrieb
-              ausgeschaltet; nach einem Neustart wieder aus.
+              sowie einen Hinweis bei jedem Ausgangsimpuls und den
+              Seilmeterzähler zum Einmessen. Im Normalbetrieb ausgeschaltet;
+              nach einem Neustart wieder aus.
             </p>
           </div>
           <label className="cl-check">
@@ -281,6 +282,20 @@ function SettingsFormView({
             />
             Testmodus einschalten
           </label>
+          <label className="cl-check">
+            <input
+              type="checkbox"
+              checked={form.screen_mark_key}
+              onChange={(e) => set("screen_mark_key")(e.target.checked)}
+            />
+            Markiertaste am Bildschirm anzeigen
+          </label>
+          <p className="cl-muted" style={{ fontSize: 13, margin: 0 }}>
+            Blendet unten in der Anzeige einen Knopf „Markiertaste“ ein, der wie
+            der Hardwareknopf (DI3) den nächsten ausfahrenden Sessel markiert.
+            Wirkt auch ohne Testmodus und bleibt nach einem Neustart
+            gespeichert.
+          </p>
           <Field
             id="cl-virt"
             label="Virtueller Impulsgeber: Geschwindigkeit"

@@ -39,6 +39,8 @@ pub struct ChairliftMachine {
     /// Virtueller Impulsgeber für Tests. Solange er läuft, wird DI1 ignoriert.
     virtual_encoder: signals::VirtualEncoder,
     speed: signals::SpeedEstimator,
+    /// Seilmeterzähler mit Rückstellknopf, nur im Testmodus sichtbar.
+    rope_meter_counter: signals::RopeMeterCounter,
 
     namespace: api::ChairliftMachineNamespace,
     last_state_emit: Instant,
@@ -178,6 +180,11 @@ impl ChairliftMachine {
         });
     }
 
+    /// Seilmeterzähler auf 0 stellen (Testknopf „Zurücksetzen“).
+    pub fn reset_rope_meter_counter(&mut self) {
+        self.rope_meter_counter.reset(self.tracker.total_pulses());
+    }
+
     /// Testknopf: Ausgang von Hand pulsen, um die Verdrahtung zu prüfen.
     pub fn test_output(&mut self, output: u8, now: std::time::Instant) {
         let (index, out) = match output {
@@ -240,6 +247,10 @@ impl ChairliftMachine {
             dwell_berg_pulses: config.dwell_berg_pulses(),
             pulses_per_meter,
             speed_mps: self.speed.speed_mps(),
+            rope_meter_counter: api::RopeMeterCounterEvent {
+                pulses: self.rope_meter_counter.pulses(total),
+                meters: self.rope_meter_counter.meters(total, pulses_per_meter),
+            },
             mark_pending: self.tracker.mark_pending(),
             deviation_warning: self.tracker.deviation_warning().map(|warning| {
                 api::DeviationWarningEvent {

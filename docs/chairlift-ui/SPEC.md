@@ -151,6 +151,10 @@ danach                             → in Talstation (unsichtbar) bis zur Ausfah
     „Abfahrt auslösen“.
   - Solange er läuft, werden echte DI1-Impulse ignoriert, damit sich die beiden nicht addieren.
   - Wird der Testmodus ausgeschaltet, geht auch der Impulsgeber aus.
+- **Seilmeterzähler** (in der Diagnose unter der Anzeige): zeigt die gefahrenen Seilmeter (eine Nachkommastelle) und
+  die Impulse seit dem letzten Druck auf „Zurücksetzen“. Zählt echte DI1-Impulse und den virtuellen Impulsgeber.
+  Gedacht zum Einmessen der Einstellungen (Seillänge, Verweildauer, Vorlauf): zurücksetzen, Seil fahren, Wert ablesen.
+  Nach einem Neustart steht er auf 0.
 
 ### 5.8 Seilgeschwindigkeit
 - Aus der Impulsrate berechnet: `v = Impulse pro Sekunde / 29` in m/s, angezeigt mit einer Nachkommastelle.
@@ -165,6 +169,9 @@ danach                             → in Talstation (unsichtbar) bis zur Ausfah
   - **Ausgänge:** je für Ausgang 1 (Bergstation) und Ausgang 2 (Talstation) „Vorlauf“ in Metern vor der Einfahrt (Vorgabe 35 m, ca. 7 s bei 5 m/s)
     und „Impulslänge“ in Sekunden (Vorgabe 1,0 s)
   - **Testmodus:** Schalter „Testmodus einschalten“. Blendet Testknöpfe und Ausgangshinweis in der Anzeige ein.
+    Dazu Schalter „Markiertaste am Bildschirm anzeigen“: blendet unten in der Anzeige einen Knopf „Markiertaste“ ein,
+    der wie DI3 wirkt, auch ohne Testmodus (z. B. solange kein Hardwareknopf angeschlossen ist). Wird gespeichert
+    (Vorgabe aus).
     Dazu „Virtueller Impulsgeber: Geschwindigkeit“ in m/s (Vorgabe 5,0), daneben live die Impulse pro Sekunde.
 - Neben jedem Meter-Feld steht live der Wert in Impulsen (`Meter × 29`). Intern werden **Impulse** gespeichert.
 - Buttons „Abbrechen“ und „Speichern“, Link „Zurück zur Anzeige“.

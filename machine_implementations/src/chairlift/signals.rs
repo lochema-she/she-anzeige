@@ -270,6 +270,33 @@ impl SettingsLock {
     }
 }
 
+/// Seilmeterzähler für den Testmodus: zählt die gefahrenen Impulse seit dem
+/// letzten Zurücksetzen. Hilft beim Einmessen der Einstellungen (Seillänge,
+/// Verweildauer, Vorlauf). Läuft auf dem Gesamtzähler des Trackers mit, zählt
+/// also echte DI1-Impulse und den virtuellen Impulsgeber gleich.
+#[derive(Debug, Default, Clone, Copy)]
+pub struct RopeMeterCounter {
+    /// Gesamtimpulse beim letzten Zurücksetzen.
+    start_pulses: u64,
+}
+
+impl RopeMeterCounter {
+    /// Gefahrene Impulse seit dem letzten Zurücksetzen.
+    pub fn pulses(&self, total_pulses: u64) -> u64 {
+        total_pulses.saturating_sub(self.start_pulses)
+    }
+
+    /// Gefahrene Meter seit dem letzten Zurücksetzen.
+    pub fn meters(&self, total_pulses: u64, pulses_per_meter: u64) -> f64 {
+        self.pulses(total_pulses) as f64 / pulses_per_meter.max(1) as f64
+    }
+
+    /// Zähler auf 0 stellen.
+    pub fn reset(&mut self, total_pulses: u64) {
+        self.start_pulses = total_pulses;
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -419,5 +446,26 @@ mod tests {
         lock.unlock("3778", "3778", t0);
         lock.lock();
         assert!(!lock.is_unlocked(t0));
+    }
+
+    #[test]
+    fn rope_meter_counter_counts_from_reset() {
+        let mut counter = RopeMeterCounter::default();
+        assert_eq!(counter.pulses(0), 0);
+        assert_eq!(counter.pulses(290), 290);
+        assert!((counter.meters(290, 29) - 10.0).abs() < 1e-9);
+
+        counter.reset(290);
+        assert_eq!(counter.pulses(290), 0);
+        assert_eq!(counter.pulses(348), 58);
+        assert!((counter.meters(348, 29) - 2.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn rope_meter_counter_never_negative() {
+        let mut counter = RopeMeterCounter::default();
+        counter.reset(100);
+        assert_eq!(counter.pulses(50), 0);
+        assert_eq!(counter.meters(50, 0), 0.0);
     }
 }

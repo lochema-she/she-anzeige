@@ -374,6 +374,18 @@
   flex-direction: column;
   gap: 6px;
 }
+.cl-counter {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+}
+.cl-counter-value {
+  font-size: 28px;
+  font-weight: 600;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  color: var(--cl-text);
+}
 .cl-diag-title {
   font-size: 12px;
   color: var(--cl-muted);

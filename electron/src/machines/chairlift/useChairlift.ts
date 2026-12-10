@@ -17,6 +17,7 @@ const mutationSchema = z.union([
   z.object({ SetMarked: z.object({ id: z.number(), marked: z.boolean() }) }),
   z.object({ SetVirtualEncoder: z.object({ enabled: z.boolean() }) }),
   z.object({ TestOutput: z.object({ output: z.number() }) }),
+  z.literal("ResetRopeMeterCounter"),
   z.object({ Unlock: z.object({ password: z.string() }) }),
   z.literal("Lock"),
   z.object({ SaveSettings: z.object({ settings: settingsSchema }) }),
@@ -63,7 +64,7 @@ export function useChairlift() {
     isMutating,
     /** Test: wirkt wie DI2 (Ausfahrt Talstation) */
     departure: () => mutate("Departure"),
-    /** Test: wirkt wie DI3 (Markiertaste) */
+    /** Wirkt wie DI3 (Markiertaste): im Testmodus oder mit Markiertaste am Bildschirm */
     pressMarkKey: () => mutate("MarkKey"),
     setMarked: (id: number, marked: boolean) =>
       mutate({ SetMarked: { id, marked } }),
@@ -71,6 +72,8 @@ export function useChairlift() {
       mutate({ SetVirtualEncoder: { enabled } }),
     /** Test: Ausgang 1 (Berg) oder 2 (Tal) einmal pulsen */
     testOutput: (output: 1 | 2) => mutate({ TestOutput: { output } }),
+    /** Test: Seilmeterzähler auf 0 stellen */
+    resetRopeMeterCounter: () => mutate("ResetRopeMeterCounter"),
     unlock: (password: string) => mutate({ Unlock: { password } }),
     lock: () => mutate("Lock"),
     saveSettings: (settings: ChairliftSettings) =>

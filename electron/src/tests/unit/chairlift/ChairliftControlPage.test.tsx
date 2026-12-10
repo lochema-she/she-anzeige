@@ -4,6 +4,8 @@ import { fireEvent, render, screen } from "@testing-library/react";
 
 const setMarked = vi.fn();
 const setVirtualEncoder = vi.fn();
+const pressMarkKey = vi.fn();
+const resetRopeMeterCounter = vi.fn();
 let mockState: any;
 
 vi.mock("@/machines/chairlift/useChairlift", () => ({
@@ -12,7 +14,8 @@ vi.mock("@/machines/chairlift/useChairlift", () => ({
     isLoading: false,
     isMutating: false,
     departure: vi.fn(),
-    pressMarkKey: vi.fn(),
+    pressMarkKey,
+    resetRopeMeterCounter,
     setMarked,
     setVirtualEncoder,
     testOutput: vi.fn(),
@@ -35,6 +38,8 @@ function makeState(overrides: any = {}) {
     mountain_to_valley_pulses: 58000,
     pulses_per_meter: 29,
     speed_mps: 4.98,
+    rope_meter_counter: { pulses: 36250, meters: 1250 },
+    settings: { screen_mark_key: false },
     mark_pending: false,
     deviation_warning: null,
     test_mode: false,
@@ -62,6 +67,8 @@ describe("ChairliftControlPage", () => {
   beforeEach(() => {
     setMarked.mockClear();
     setVirtualEncoder.mockClear();
+    pressMarkKey.mockClear();
+    resetRopeMeterCounter.mockClear();
   });
 
   it("zeigt Geschwindigkeit und nur sichtbare Sessel, ohne Testknöpfe", () => {
@@ -73,6 +80,8 @@ describe("ChairliftControlPage", () => {
     );
     expect(screen.getByText("Markiert (1)")).toBeTruthy();
     expect(screen.queryByText("Abfahrt auslösen")).toBeNull();
+    expect(screen.queryByText("Markiertaste")).toBeNull();
+    expect(screen.queryByText("Seilmeterzähler")).toBeNull();
     expect(screen.queryByText("Testmodus")).toBeNull();
     expect(
       screen.queryByText("Abweichung Sesselposition: Korrigiert"),
@@ -126,5 +135,22 @@ describe("ChairliftControlPage", () => {
     expect(screen.getByText("Markiertaste")).toBeTruthy();
     fireEvent.click(screen.getByText("Impulsgeber: Ein"));
     expect(setVirtualEncoder).toHaveBeenCalledWith(false);
+  });
+
+  it("zeigt die Markiertaste am Bildschirm auch ohne Testmodus", () => {
+    mockState = makeState({ settings: { screen_mark_key: true } });
+    render(<ChairliftControlPage />);
+    expect(screen.queryByText("Abfahrt auslösen")).toBeNull();
+    fireEvent.click(screen.getByText("Markiertaste"));
+    expect(pressMarkKey).toHaveBeenCalledTimes(1);
+  });
+
+  it("zeigt im Testmodus den Seilmeterzähler und setzt ihn zurück", () => {
+    mockState = makeState({ test_mode: true });
+    render(<ChairliftControlPage />);
+    expect(screen.getByText("Seilmeterzähler")).toBeTruthy();
+    expect(screen.getByText("1250,0")).toBeTruthy();
+    fireEvent.click(screen.getByText("Zurücksetzen"));
+    expect(resetRopeMeterCounter).toHaveBeenCalledTimes(1);
   });
 });

@@ -16,6 +16,7 @@ const settings: ChairliftSettings = {
   output_mountain: { lead_pulses: 1015, pulse_ms: 1000 },
   output_valley: { lead_pulses: 1015, pulse_ms: 500 },
   virtual_encoder_speed_mps: 5,
+  screen_mark_key: true,
 };
 
 describe("parseNumber", () => {
@@ -54,6 +55,7 @@ describe("Formular", () => {
     expect(form.out2_pulse_s).toBe("0,5");
     expect(form.speed_mps).toBe("5,0");
     expect(form.test_mode).toBe(true);
+    expect(form.screen_mark_key).toBe(true);
   });
 
   it("hin und zurück ergibt dieselben Einstellungen", () => {
