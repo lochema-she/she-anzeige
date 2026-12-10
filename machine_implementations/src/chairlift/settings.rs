@@ -53,6 +53,9 @@ pub struct ChairliftSettings {
     pub output_valley: OutputSettings,
     /// Geschwindigkeit des virtuellen Impulsgebers in m/s.
     pub virtual_encoder_speed_mps: f64,
+    /// Markiertaste auf dem Bildschirm einblenden (Ersatz für DI3, z. B. solange
+    /// noch kein Hardwareknopf angeschlossen ist). Wirkt auch ohne Testmodus.
+    pub screen_mark_key: bool,
 }
 
 impl Default for ChairliftSettings {
@@ -64,6 +67,7 @@ impl Default for ChairliftSettings {
             output_mountain: OutputSettings::default(),
             output_valley: OutputSettings::default(),
             virtual_encoder_speed_mps: 5.0,
+            screen_mark_key: false,
         }
     }
 }
@@ -240,6 +244,7 @@ mod tests {
         let mut s = ChairliftSettings::default();
         s.mountain_station_pulses = 1_234;
         s.output_valley.lead_pulses = 580;
+        s.screen_mark_key = true;
         s.save(&path).unwrap();
 
         assert_eq!(ChairliftSettings::load(&path), s);
@@ -258,5 +263,7 @@ mod tests {
             serde_json::from_str(r#"{"mountain_station_pulses": 290}"#).unwrap();
         assert_eq!(s.mountain_station_pulses, 290);
         assert_eq!(s.output_mountain, OutputSettings::default());
+        // Ältere Dateien ohne den Schalter: Markiertaste am Bildschirm aus.
+        assert!(!s.screen_mark_key);
     }
 }

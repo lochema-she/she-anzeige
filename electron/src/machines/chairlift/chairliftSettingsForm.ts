@@ -16,6 +16,7 @@ export type SettingsForm = {
   out2_pulse_s: string;
   speed_mps: string;
   test_mode: boolean;
+  screen_mark_key: boolean;
 };
 
 export function toForm(
@@ -33,6 +34,7 @@ export function toForm(
     out2_pulse_s: formatDecimal(s.output_valley.pulse_ms / 1000, 1),
     speed_mps: formatDecimal(s.virtual_encoder_speed_mps, 1),
     test_mode: testMode,
+    screen_mark_key: s.screen_mark_key,
   };
 }
 
@@ -82,6 +84,7 @@ export function fromForm(
       pulse_ms: Math.round(pulse2 * 1000),
     },
     virtual_encoder_speed_mps: speed,
+    screen_mark_key: f.screen_mark_key,
   };
 }
 

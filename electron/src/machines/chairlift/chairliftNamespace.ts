@@ -58,6 +58,8 @@ export const settingsSchema = z.object({
   output_mountain: outputSettingsSchema,
   output_valley: outputSettingsSchema,
   virtual_encoder_speed_mps: z.number(),
+  /** Markiertaste auf dem Bildschirm einblenden (Ersatz für DI3) */
+  screen_mark_key: z.boolean(),
 });
 
 export type ChairliftSettings = z.infer<typeof settingsSchema>;
@@ -74,6 +76,11 @@ export const stateEventSchema = eventSchema(
     dwell_berg_pulses: z.number(),
     pulses_per_meter: z.number(),
     speed_mps: z.number(),
+    /** Seilmeterzähler im Testmodus, seit dem letzten Zurücksetzen */
+    rope_meter_counter: z.object({
+      pulses: z.number(),
+      meters: z.number(),
+    }),
     mark_pending: z.boolean(),
     deviation_warning: z.object({ meters: z.number().nullable() }).nullable(),
     test_mode: z.boolean(),

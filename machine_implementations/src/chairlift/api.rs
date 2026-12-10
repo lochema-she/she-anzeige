@@ -44,6 +44,13 @@ pub struct VirtualEncoderEvent {
     pub speed_mps: f64,
 }
 
+/// Seilmeterzähler im Testmodus: gefahrene Strecke seit dem letzten Zurücksetzen.
+#[derive(Serialize, Debug, Clone)]
+pub struct RopeMeterCounterEvent {
+    pub pulses: u64,
+    pub meters: f64,
+}
+
 /// Entprellte Pegel der Eingänge, zur Kontrolle bei der Inbetriebnahme.
 #[derive(Serialize, Debug, Clone)]
 pub struct InputsEvent {
@@ -88,6 +95,7 @@ pub struct StateEvent {
     pub dwell_berg_pulses: u64,
     pub pulses_per_meter: u64,
     pub speed_mps: f64,
+    pub rope_meter_counter: RopeMeterCounterEvent,
     pub mark_pending: bool,
     pub deviation_warning: Option<DeviationWarningEvent>,
     pub test_mode: bool,
@@ -147,7 +155,8 @@ impl NamespaceCacheingLogic<ChairliftMachineEvents> for ChairliftMachineNamespac
 pub enum Mutation {
     /// Testknopf „Abfahrt auslösen“: wirkt wie eine Flanke an DI2. Nur im Testmodus.
     Departure,
-    /// Testknopf „Markiertaste“: wirkt wie eine Flanke an DI3. Nur im Testmodus.
+    /// Knopf „Markiertaste“: wirkt wie eine Flanke an DI3. Im Testmodus oder wenn
+    /// die Markiertaste am Bildschirm in den Einstellungen eingeschaltet ist.
     MarkKey,
     /// Markierung eines Sessels per Mausklick setzen oder entfernen.
     SetMarked { id: u16, marked: bool },
@@ -155,6 +164,8 @@ pub enum Mutation {
     SetVirtualEncoder { enabled: bool },
     /// Testknopf: Ausgang 1 oder 2 einmal pulsen. Nur im Testmodus.
     TestOutput { output: u8 },
+    /// Seilmeterzähler auf 0 stellen. Nur im Testmodus.
+    ResetRopeMeterCounter,
     /// Einstellungen mit dem Passwort freischalten.
     Unlock { password: String },
     /// Einstellungen wieder sperren (beim Verlassen der Seite).
@@ -202,10 +213,13 @@ impl MachineApi for ChairliftMachine {
                 self.tracker.set_marked(id, marked);
                 Ok(())
             }
+            Mutation::MarkKey if !test_mode && !self.settings.screen_mark_key => Err(
+                anyhow::anyhow!("Chairlift: Markiertaste am Bildschirm ist ausgeschaltet"),
+            ),
             Mutation::Departure
-            | Mutation::MarkKey
             | Mutation::SetVirtualEncoder { .. }
             | Mutation::TestOutput { .. }
+            | Mutation::ResetRopeMeterCounter
                 if !test_mode =>
             {
                 Err(anyhow::anyhow!(
@@ -226,6 +240,10 @@ impl MachineApi for ChairliftMachine {
             }
             Mutation::TestOutput { output } => {
                 self.test_output(output, now);
+                Ok(())
+            }
+            Mutation::ResetRopeMeterCounter => {
+                self.reset_rope_meter_counter();
                 Ok(())
             }
             Mutation::Unlock { password } => {
@@ -297,6 +315,10 @@ mod tests {
         assert_eq!(
             serde_json::from_value::<Mutation>(json!({"TestOutput": {"output": 2}})).unwrap(),
             Mutation::TestOutput { output: 2 }
+        );
+        assert_eq!(
+            serde_json::from_value::<Mutation>(json!("ResetRopeMeterCounter")).unwrap(),
+            Mutation::ResetRopeMeterCounter
         );
         assert_eq!(
             serde_json::from_value::<Mutation>(json!({"Unlock": {"password": "3778"}})).unwrap(),
