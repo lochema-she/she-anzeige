@@ -46,6 +46,12 @@
   align-items: center;
   gap: 16px;
 }
+.cl-logo {
+  display: block;
+  height: 32px;
+  width: auto;
+  margin-bottom: 10px;
+}
 .cl-eyebrow {
   font-size: 13px;
   color: var(--cl-muted);

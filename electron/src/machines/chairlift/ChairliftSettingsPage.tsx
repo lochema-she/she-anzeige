@@ -4,6 +4,7 @@ import { chairlift1SerialRoute } from "@/routes/routes";
 import { useChairlift } from "./useChairlift";
 import { ChairliftSettings } from "./chairliftNamespace";
 import { LockIcon } from "./ChairliftControlPage";
+import logoWeiss from "@/assets/ml-technik-logo-weiss.svg";
 import {
   SettingsForm,
   fromForm,
@@ -33,6 +34,7 @@ export function ChairliftSettingsPage() {
     <div className="cl-screen" style={{ gap: 24 }}>
       <div className="cl-header">
         <div>
+          <img className="cl-logo" src={logoWeiss} alt="ML Technik" />
           <div className="cl-eyebrow">
             Stellungsanzeiger · Sesselbahn Horneggli
           </div>
