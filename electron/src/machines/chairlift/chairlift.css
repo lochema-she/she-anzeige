@@ -147,6 +147,19 @@
 .cl-btn.cl-on:hover {
   background: var(--cl-mark-hover);
 }
+/* Markiertaste: grün, rgb(0, 204, 102). Steht eine Markierung an, mit hellem Rand. */
+.cl-btn.cl-mark-key {
+  background: rgb(0, 204, 102);
+  border-color: rgb(0, 204, 102);
+  color: #06210f;
+  font-weight: 600;
+}
+.cl-btn.cl-mark-key:hover {
+  background: rgb(0, 184, 92);
+}
+.cl-btn.cl-mark-key-pending {
+  box-shadow: 0 0 0 3px rgba(0, 204, 102, 0.45);
+}
 .cl-btn.cl-big {
   padding: 12px 16px;
 }

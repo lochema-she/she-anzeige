@@ -44,7 +44,8 @@ export function ChairliftControlPage() {
   const testMode = state?.test_mode ?? false;
   const virtualOn = state?.virtual_encoder.enabled ?? false;
   const screenMarkKey = state?.settings.screen_mark_key ?? false;
-  const markKeyClass = "cl-btn" + (state?.mark_pending ? " cl-on" : "");
+  const markKeyClass =
+    "cl-btn cl-mark-key" + (state?.mark_pending ? " cl-mark-key-pending" : "");
 
   const lengths = state
     ? laneLengths(
